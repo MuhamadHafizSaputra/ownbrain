@@ -20,19 +20,18 @@ import type {
   TaskJudul,
   TaskWithStats,
 } from '@second-brain/core';
-
-const TASK_JUDUL_VALUES: readonly TaskJudul[] = ['To-do', 'In Progress', 'Done', 'Archived'];
-const PRIORITIES: readonly Priority[] = ['Low', 'Medium', 'High'];
 import type { TasksPageProps } from '../components/contracts';
 import {
   CompletionBar,
   InlineDatePicker,
   InlineSelect,
-  PageHeader,
   TagSelector,
 } from '../components/InlinePickers';
 import { useVault } from '../context/VaultContext';
 import { TaskDetailView } from './TaskDetailView';
+
+const TASK_JUDUL_VALUES: readonly TaskJudul[] = ['To-do', 'In Progress', 'Done', 'Archived'];
+const PRIORITIES: readonly Priority[] = ['Low', 'Medium', 'High'];
 
 type TasksTab = 'calendar' | 'by-project' | 'today' | 'completed' | 'all';
 
@@ -69,27 +68,27 @@ function getEventStyle(judul: TaskJudul | null): {
   switch (judul) {
     case 'Done':
       return {
-        backgroundColor: '#163526',
-        borderColor: '#226645',
-        textColor: '#86efac',
+        backgroundColor: 'rgba(34, 197, 94, 0.14)',
+        borderColor: 'rgba(34, 197, 94, 0.35)',
+        textColor: '#a7f3d0',
       };
     case 'In Progress':
       return {
-        backgroundColor: '#172e47',
-        borderColor: '#2563eb',
-        textColor: '#93c5fd',
+        backgroundColor: 'rgba(35, 131, 226, 0.18)',
+        borderColor: 'rgba(35, 131, 226, 0.45)',
+        textColor: '#bfdbfe',
       };
     case 'Archived':
       return {
-        backgroundColor: '#262626',
-        borderColor: '#3a3a3a',
-        textColor: '#8a8a8a',
+        backgroundColor: '#222222',
+        borderColor: 'rgba(255, 255, 255, 0.08)',
+        textColor: '#8f8f8f',
       };
     default:
       return {
-        backgroundColor: '#2a2a2a',
-        borderColor: '#454545',
-        textColor: '#f3f3f3',
+        backgroundColor: '#252525',
+        borderColor: 'rgba(255, 255, 255, 0.12)',
+        textColor: '#ececec',
       };
   }
 }
@@ -109,7 +108,7 @@ function QuickAddTaskRow({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 text-xs text-[#8a8a8a] transition hover:text-[#e6e6e6]"
+        className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
       >
         <Plus className="h-3.5 w-3.5" />
         New
@@ -141,11 +140,11 @@ function QuickAddTaskRow({
           }
         }}
         placeholder={placeholder}
-        className="flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6e6e6e] focus:border-sky-500 focus:outline-none"
+        className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
       />
       <button
         type="submit"
-        className="rounded bg-sky-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-sky-500"
+        className="rounded-md bg-[#2383e2] px-3 py-1.5 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
       >
         Add
       </button>
@@ -155,7 +154,7 @@ function QuickAddTaskRow({
           setOpen(false);
           setTitle('');
         }}
-        className="rounded px-2 py-1 text-xs text-[#8a8a8a] hover:text-white"
+        className="rounded-md px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
       >
         Cancel
       </button>
@@ -177,45 +176,48 @@ function TasksTable({
   const { projects, sprints, updateTask, createTask, openDrawer } = useVault();
 
   return (
-    <div className="rounded-lg border border-[#2e2e2e] bg-[#202020]">
+    <div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
+        <table className="w-full border-collapse text-left text-[13px]">
           <thead>
-            <tr className="border-b border-[#2e2e2e] text-[#8a8a8a]">
-              <th className="px-4 py-2.5 font-medium">Task name</th>
+            <tr className="border-b border-white/[0.07] text-[#8f8f8f]">
+              <th className="py-2.5 pr-4 font-medium">Task name</th>
               <th className="px-3 py-2.5 font-medium">Judul</th>
               <th className="px-3 py-2.5 font-medium">Priority</th>
               <th className="px-3 py-2.5 font-medium">Due</th>
               <th className="px-3 py-2.5 font-medium">Tags</th>
               <th className="px-3 py-2.5 font-medium">Project</th>
-              <th className="px-3 py-2.5 font-medium">Sprint</th>
+              <th className="py-2.5 pl-3 font-medium">Sprint</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#2a2a2a]">
+          <tbody className="divide-y divide-white/[0.06]">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-6 text-center text-[#7f7f7f]">
+                <td colSpan={7} className="py-6 text-[13px] text-[#787878]">
                   {emptyText}
                 </td>
               </tr>
             ) : (
               items.map((task) => (
-                <tr key={task.id} className="transition hover:bg-[#252525]">
-                  <td className="px-4 py-2.5">
+                <tr
+                  key={task.id}
+                  className="transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                >
+                  <td className="py-2.5 pr-4">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => openDrawer('task', task.id)}
-                        className={`text-left font-medium hover:text-white hover:underline ${
+                        className={`text-left font-medium transition-colors duration-150 ease-out hover:text-white hover:underline ${
                           task.judul === 'Done'
-                            ? 'text-[#7f7f7f] line-through'
-                            : 'text-[#e6e6e6]'
+                            ? 'text-[#787878] line-through'
+                            : 'text-[#ececec]'
                         }`}
                       >
                         {task.title}
                       </button>
                       {task.subtasks_count > 0 && (
-                        <span className="rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[10px] text-[#8a8a8a]">
+                        <span className="text-[13px] tabular-nums text-[#787878]">
                           {task.subtasks_done_count}/{task.subtasks_count}
                         </span>
                       )}
@@ -239,7 +241,7 @@ function TasksTable({
                       onChange={(next) => void updateTask(task.id, { priority: next })}
                     />
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2.5 tabular-nums">
                     <InlineDatePicker
                       value={task.due}
                       placeholder="Set due"
@@ -266,7 +268,7 @@ function TasksTable({
                           project_id: e.target.value ? e.target.value : null,
                         })
                       }
-                      className="max-w-[150px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-[#cfcfcf] hover:border-[#383838] hover:bg-[#252525] focus:border-sky-500 focus:bg-[#191919] focus:outline-none"
+                      className="max-w-[150px] rounded bg-transparent px-1.5 py-1 text-[13px] text-[#cfcfcf] transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
                     >
                       <option value="" className="bg-[#202020]">
                         —
@@ -278,7 +280,7 @@ function TasksTable({
                       ))}
                     </select>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="py-2.5 pl-3">
                     <select
                       aria-label={`Sprint for ${task.title}`}
                       value={task.sprint_id ?? ''}
@@ -287,7 +289,7 @@ function TasksTable({
                           sprint_id: e.target.value ? e.target.value : null,
                         })
                       }
-                      className="max-w-[140px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-[#cfcfcf] hover:border-[#383838] hover:bg-[#252525] focus:border-sky-500 focus:bg-[#191919] focus:outline-none"
+                      className="max-w-[140px] rounded bg-transparent px-1.5 py-1 text-[13px] text-[#cfcfcf] transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
                     >
                       <option value="" className="bg-[#202020]">
                         —
@@ -305,7 +307,7 @@ function TasksTable({
           </tbody>
         </table>
       </div>
-      <div className="border-t border-[#2e2e2e] px-4 py-2">
+      <div className="border-t border-white/[0.06] pt-2.5">
         <QuickAddTaskRow
           placeholder={quickAddPlaceholder}
           onAdd={async (title) => {
@@ -463,25 +465,31 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
     { id: 'all', label: 'All tasks' },
   ];
 
-  return (
-    <div className="mx-auto max-w-7xl space-y-6 px-6 py-6">
-      <PageHeader
-        title="Tasks"
-        subtitle={`${tasks.length} tasks · ${tasks.filter((t) => t.judul !== 'Done' && t.judul !== 'Archived').length} open`}
-        actions={
-          <button
-            type="button"
-            onClick={() => void handleHeaderCreate()}
-            className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-sky-500"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Task
-          </button>
-        }
-      />
+  const openTaskCount = tasks.filter((t) => t.judul !== 'Done' && t.judul !== 'Archived').length;
 
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-[#2e2e2e]">
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#ececec]">
+            Tasks
+          </h1>
+          <p className="mt-1 text-[13px] tabular-nums text-[#8f8f8f]">
+            {tasks.length} tasks · {openTaskCount} open
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleHeaderCreate()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-3 py-1.5 text-[13px] font-medium text-[#ececec] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New Task
+        </button>
+      </header>
+
+      {/* Understated View Tabs */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-white/[0.07]">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -490,10 +498,10 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
               setActiveTab(tab.id);
               navigate({ page: 'tasks', view: tab.id });
             }}
-            className={`border-b-2 px-3 py-2 text-xs font-medium transition ${
+            className={`border-b-2 px-3 py-2 text-[13px] font-medium transition-colors duration-150 ease-out ${
               activeTab === tab.id
-                ? 'border-sky-400 text-white'
-                : 'border-transparent text-[#8a8a8a] hover:text-[#e6e6e6]'
+                ? 'border-[#ececec] text-[#ececec]'
+                : 'border-transparent text-[#8f8f8f] hover:text-[#d4d4d4]'
             }`}
           >
             {tab.label}
@@ -510,10 +518,10 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
                 e.preventDefault();
                 void handleCreateDatedTask();
               }}
-              className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-500/40 bg-[#252525] px-4 py-2.5 text-xs"
+              className="flex flex-wrap items-center gap-2.5 rounded-md border border-white/[0.1] bg-[#222222] px-4 py-2.5 text-[13px]"
             >
-              <CalendarIcon className="h-4 w-4 text-sky-400" />
-              <span className="font-medium text-sky-300">
+              <CalendarIcon className="h-4 w-4 text-[#8f8f8f]" />
+              <span className="font-medium tabular-nums text-[#dcdcdc]">
                 New task for {clickedDate}:
               </span>
               <input
@@ -528,11 +536,11 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
                   }
                 }}
                 placeholder="Task title..."
-                className="min-w-[220px] flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6e6e6e] focus:border-sky-500 focus:outline-none"
+                className="min-w-[220px] flex-1 rounded-md border border-white/[0.1] bg-[#191919] px-2.5 py-1 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded bg-sky-600 px-3 py-1 font-medium text-white hover:bg-sky-500"
+                className="rounded-md bg-[#2383e2] px-3 py-1 font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
               >
                 Create
               </button>
@@ -542,40 +550,41 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
                   setClickedDate(null);
                   setDateTaskTitle('');
                 }}
-                className="rounded px-2 py-1 text-[#8a8a8a] hover:text-white"
+                className="rounded-md px-2 py-1 text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
               >
                 Cancel
               </button>
             </form>
           )}
 
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-4">
-            <div className="sb-calendar-dark lg:col-span-3 rounded-lg border border-[#2e2e2e] bg-[#202020] p-4">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
+            <div className="sb-calendar-dark lg:col-span-3">
               <style>{`
                 .sb-calendar-dark .fc {
-                  --fc-border-color: #2e2e2e;
-                  --fc-page-bg-color: #202020;
-                  --fc-neutral-bg-color: #252525;
-                  --fc-list-event-hover-bg-color: #2a2a2a;
-                  --fc-today-bg-color: rgba(56, 189, 248, 0.08);
-                  --fc-button-bg-color: #252525;
-                  --fc-button-border-color: #383838;
-                  --fc-button-text-color: #e6e6e6;
-                  --fc-button-hover-bg-color: #2f2f2f;
-                  --fc-button-hover-border-color: #4a4a4a;
-                  --fc-button-active-bg-color: #0284c7;
-                  --fc-button-active-border-color: #0284c7;
-                  font-size: 12px;
+                  --fc-border-color: rgba(255, 255, 255, 0.07);
+                  --fc-page-bg-color: #191919;
+                  --fc-neutral-bg-color: #202020;
+                  --fc-list-event-hover-bg-color: rgba(255, 255, 255, 0.04);
+                  --fc-today-bg-color: rgba(255, 255, 255, 0.035);
+                  --fc-button-bg-color: #232323;
+                  --fc-button-border-color: rgba(255, 255, 255, 0.08);
+                  --fc-button-text-color: #dcdcdc;
+                  --fc-button-hover-bg-color: #2c2c2c;
+                  --fc-button-hover-border-color: rgba(255, 255, 255, 0.14);
+                  --fc-button-active-bg-color: #323232;
+                  --fc-button-active-border-color: rgba(255, 255, 255, 0.18);
+                  font-size: 13px;
                 }
                 .sb-calendar-dark .fc-toolbar-title {
-                  font-size: 1rem;
+                  font-size: 15px;
                   font-weight: 600;
-                  color: #f3f3f3;
+                  color: #ececec;
                 }
                 .sb-calendar-dark .fc-col-header-cell-cushion,
                 .sb-calendar-dark .fc-daygrid-day-number {
-                  color: #b5b5b5;
+                  color: #8f8f8f;
                   text-decoration: none;
+                  font-variant-numeric: tabular-nums;
                 }
                 .sb-calendar-dark .fc-daygrid-day:hover {
                   background-color: rgba(255, 255, 255, 0.02);
@@ -583,8 +592,9 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
                 }
                 .sb-calendar-dark .fc-event {
                   cursor: pointer;
-                  padding: 1px 4px;
+                  padding: 1px 5px;
                   border-radius: 4px;
+                  font-size: 13px;
                 }
               `}</style>
               <FullCalendar
@@ -607,44 +617,47 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
               />
             </div>
 
-            {/* No Date collapsible drawer */}
-            <aside className="rounded-lg border border-[#2e2e2e] bg-[#202020] self-start">
+            {/* Collapsible No Date Strip */}
+            <aside className="self-start border-t border-white/[0.07] pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
               <button
                 type="button"
                 onClick={() => setNoDateOpen((v) => !v)}
-                className="flex w-full items-center justify-between border-b border-[#2e2e2e] px-4 py-3 text-left text-xs font-semibold text-[#f3f3f3]"
+                className="flex w-full items-center justify-between border-b border-white/[0.07] pb-2.5 text-left text-[13px] font-semibold text-[#ececec]"
               >
                 <span className="flex items-center gap-1.5">
                   {noDateOpen ? (
-                    <ChevronDown className="h-3.5 w-3.5 text-[#8a8a8a]" />
+                    <ChevronDown className="h-3.5 w-3.5 text-[#8f8f8f]" />
                   ) : (
-                    <ChevronRight className="h-3.5 w-3.5 text-[#8a8a8a]" />
+                    <ChevronRight className="h-3.5 w-3.5 text-[#8f8f8f]" />
                   )}
                   No Date
                 </span>
-                <span className="rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[11px] font-normal text-[#9b9b9b]">
+                <span className="font-normal tabular-nums text-[#787878]">
                   {undatedTasks.length}
                 </span>
               </button>
 
               {noDateOpen && (
-                <div className="max-h-[540px] divide-y divide-[#2a2a2a] overflow-y-auto">
+                <div className="max-h-[540px] divide-y divide-white/[0.06] overflow-y-auto">
                   {undatedTasks.length === 0 ? (
-                    <div className="px-4 py-6 text-center text-xs text-[#7f7f7f]">
+                    <div className="py-6 text-[13px] text-[#787878]">
                       All tasks have dates.
                     </div>
                   ) : (
                     undatedTasks.map((t) => (
-                      <div key={t.id} className="space-y-1.5 px-3 py-2.5 hover:bg-[#252525]">
+                      <div
+                        key={t.id}
+                        className="space-y-1.5 py-2.5 transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <button
                             type="button"
                             onClick={() => openDrawer('task', t.id)}
-                            className="text-left text-xs font-medium text-[#e6e6e6] hover:text-white hover:underline"
+                            className="text-left text-[13px] font-medium text-[#e6e6e6] hover:text-white hover:underline"
                           >
                             {t.title}
                           </button>
-                          <span className="shrink-0 rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[10px] text-[#9b9b9b]">
+                          <span className="shrink-0 text-[13px] text-[#787878]">
                             {t.judul ?? 'Blank'}
                           </span>
                         </div>
@@ -659,7 +672,7 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
                             onClick={() =>
                               void updateTask(t.id, { due: getLocalTodayIso() })
                             }
-                            className="rounded border border-[#343434] bg-[#252525] px-1.5 py-0.5 text-[10px] text-[#b5b5b5] hover:border-sky-500/40 hover:text-sky-300"
+                            className="rounded px-2 py-0.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.06] hover:text-[#ececec]"
                           >
                             Today
                           </button>
@@ -674,31 +687,31 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
         </div>
       )}
 
-      {/* By project (T6) */}
+      {/* By project */}
       {activeTab === 'by-project' && (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {projects.map((project) => {
             const projTasks = allTasksSorted.filter(
               (t) => t.project_id === project.id,
             );
             return (
               <section key={project.id} className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <FolderKanban className="h-4 w-4 text-sky-400" />
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] pb-2">
+                  <div className="flex items-center gap-2.5">
+                    <FolderKanban className="h-4 w-4 text-[#8f8f8f]" />
                     <button
                       type="button"
                       onClick={() =>
                         navigate({ page: 'projects', projectId: project.id })
                       }
-                      className="text-sm font-semibold text-[#f3f3f3] hover:underline"
+                      className="text-[15px] font-semibold text-[#ececec] hover:underline"
                     >
                       {project.title}
                     </button>
-                    <span className="rounded bg-[#252525] px-2 py-0.5 text-[11px] text-[#9b9b9b]">
+                    <span className="text-[13px] text-[#8f8f8f]">
                       {project.status}
                     </span>
-                    <span className="text-[11px] text-[#7f7f7f]">
+                    <span className="text-[13px] tabular-nums text-[#787878]">
                       {projTasks.length} tasks
                     </span>
                   </div>
@@ -722,9 +735,9 @@ export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
           })}
 
           <section className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#9b9b9b]">
+            <div className="flex items-center gap-2.5 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#9b9b9b]">
               <span>Unassigned Project</span>
-              <span className="rounded bg-[#252525] px-1.5 py-0.5 text-[11px] font-normal text-[#8a8a8a]">
+              <span className="text-[13px] font-normal tabular-nums text-[#787878]">
                 {allTasksSorted.filter((t) => !t.project_id).length}
               </span>
             </div>

@@ -17,9 +17,6 @@ import type {
   TaskJudul,
   TaskWithStats,
 } from '@second-brain/core';
-
-const TASK_JUDUL_VALUES: readonly TaskJudul[] = ['To-do', 'In Progress', 'Done', 'Archived'];
-const PRIORITIES: readonly Priority[] = ['Low', 'Medium', 'High'];
 import {
   InlineDatePicker,
   InlineSelect,
@@ -27,6 +24,9 @@ import {
 } from '../components/InlinePickers';
 import { MarkdownBlockEditor } from '../components/MarkdownBlockEditor';
 import { useVault } from '../context/VaultContext';
+
+const TASK_JUDUL_VALUES: readonly TaskJudul[] = ['To-do', 'In Progress', 'Done', 'Archived'];
+const PRIORITIES: readonly Priority[] = ['Low', 'Medium', 'High'];
 
 export interface TaskDetailViewProps {
   taskId: string;
@@ -110,13 +110,13 @@ export function TaskDetailView({
 
   if (!task) {
     return (
-      <div className="p-6 text-sm text-[#8a8a8a]">
+      <div className="p-6 text-[13px] text-[#8f8f8f]">
         Task not found.{' '}
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="text-sky-400 hover:underline"
+            className="text-[#ececec] underline hover:text-white"
           >
             Go back
           </button>
@@ -170,13 +170,13 @@ export function TaskDetailView({
   };
 
   return (
-    <div className={compact ? 'space-y-5 p-4' : 'mx-auto max-w-4xl space-y-6 px-6 py-6'}>
+    <div className={compact ? 'space-y-6 px-5 py-4' : 'mx-auto max-w-4xl space-y-6 px-6 py-8'}>
       {!compact && (
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => (onClose ? onClose() : navigate({ page: 'tasks' }))}
-            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-[#9b9b9b] transition hover:bg-[#252525] hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-[#ececec]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Tasks
@@ -186,16 +186,16 @@ export function TaskDetailView({
               <button
                 type="button"
                 onClick={() => onOpenFullPage(task.id)}
-                className="inline-flex items-center gap-1 rounded border border-[#2f2f2f] bg-[#252525] px-2.5 py-1 text-xs text-[#cfcfcf] hover:bg-[#2f2f2f]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-2.5 py-1 text-[13px] text-[#dcdcdc] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
               >
-                <Maximize2 className="h-3 w-3" />
+                <Maximize2 className="h-3.5 w-3.5" />
                 Full Page
               </button>
             )}
             <button
               type="button"
               onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1 rounded border border-red-500/20 bg-red-500/10 px-2.5 py-1 text-xs text-red-300 hover:bg-red-500/20"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-red-500/10 hover:text-red-300"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Delete
@@ -204,37 +204,39 @@ export function TaskDetailView({
         </div>
       )}
 
-      {/* Title & Live Badges */}
+      {/* Flat Document Title & Quiet Context */}
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          {task.over_5_minutes && (
-            <span
-              title="Created more than 5 minutes ago"
-              className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300"
-            >
-              <Clock className="h-3 w-3" />
-              5 minutes
-            </span>
-          )}
-          {task.project_status && (
-            <span
-              title="Live Project Rollup status"
-              className="inline-flex items-center gap-1 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-300"
-            >
-              <FolderKanban className="h-3 w-3" />
-              Project Rollup: {task.project_status}
-            </span>
-          )}
-          {task.parent_task_id && (
-            <button
-              type="button"
-              onClick={() => handleOpenRelatedTask(task.parent_task_id!)}
-              className="inline-flex items-center gap-1 rounded border border-[#353535] bg-[#252525] px-2 py-0.5 text-[11px] text-[#b5b5b5] hover:text-white"
-            >
-              Parent: {task.parent_task_title ?? task.parent_task_id}
-            </button>
-          )}
-        </div>
+        {(task.over_5_minutes || task.project_status || task.parent_task_id) && (
+          <div className="flex flex-wrap items-center gap-3 text-[13px] text-[#8f8f8f]">
+            {task.parent_task_id && (
+              <button
+                type="button"
+                onClick={() => handleOpenRelatedTask(task.parent_task_id!)}
+                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[#9b9b9b] transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-[#ececec]"
+              >
+                Parent: {task.parent_task_title ?? task.parent_task_id}
+              </button>
+            )}
+            {task.project_status && (
+              <span
+                title="Live Project Rollup status"
+                className="inline-flex items-center gap-1.5 text-[#8f8f8f]"
+              >
+                <FolderKanban className="h-3.5 w-3.5" />
+                Project Rollup: {task.project_status}
+              </span>
+            )}
+            {task.over_5_minutes && (
+              <span
+                title="Created more than 5 minutes ago"
+                className="inline-flex items-center gap-1 tabular-nums text-[#8f8f8f]"
+              >
+                <Clock className="h-3.5 w-3.5" />
+                5 minutes
+              </span>
+            )}
+          </div>
+        )}
 
         <input
           type="text"
@@ -247,62 +249,141 @@ export function TaskDetailView({
             }
           }}
           placeholder="Task name"
-          className="w-full bg-transparent text-2xl font-bold text-[#f5f5f5] placeholder-[#5a5a5a] focus:outline-none"
+          className="w-full bg-transparent text-[28px] font-semibold leading-tight tracking-tight text-[#ececec] placeholder-[#5a5a5a] focus:outline-none"
         />
       </div>
 
-      {/* Properties Panel */}
-      <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#2e2e2e] bg-[#202020] p-4 text-xs sm:grid-cols-2">
-        {/* Judul */}
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Judul</span>
-          <InlineSelect<TaskJudul>
-            value={task.judul}
-            options={TASK_JUDUL_VALUES}
-            placeholder="Blank"
-            allowNull={true}
-            onChange={(next) => void updateTask(task.id, { judul: next })}
-          />
+      {/* Borderless 2-Column Property Rows */}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-2 text-[13px] sm:grid-cols-2">
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Judul</span>
+          <div className="min-w-0 flex-1">
+            <InlineSelect<TaskJudul>
+              value={task.judul}
+              options={TASK_JUDUL_VALUES}
+              placeholder="Blank"
+              allowNull={true}
+              onChange={(next) => void updateTask(task.id, { judul: next })}
+            />
+          </div>
         </div>
 
-        {/* Priority */}
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Priority</span>
-          <InlineSelect<Priority>
-            value={task.priority}
-            options={PRIORITIES}
-            placeholder="None"
-            allowNull={true}
-            onChange={(next) => void updateTask(task.id, { priority: next })}
-          />
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Priority</span>
+          <div className="min-w-0 flex-1">
+            <InlineSelect<Priority>
+              value={task.priority}
+              options={PRIORITIES}
+              placeholder="None"
+              allowNull={true}
+              onChange={(next) => void updateTask(task.id, { priority: next })}
+            />
+          </div>
         </div>
 
-        {/* Due */}
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Due</span>
-          <InlineDatePicker
-            value={task.due}
-            placeholder="Set due date"
-            includeTime={true}
-            onChange={(next) => void updateTask(task.id, { due: next })}
-          />
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Due</span>
+          <div className="min-w-0 flex-1">
+            <InlineDatePicker
+              value={task.due}
+              placeholder="Set due date"
+              includeTime={true}
+              onChange={(next) => void updateTask(task.id, { due: next })}
+            />
+          </div>
         </div>
 
-        {/* Due End */}
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Due End</span>
-          <InlineDatePicker
-            value={task.due_end}
-            placeholder="Set end date"
-            includeTime={true}
-            onChange={(next) => void updateTask(task.id, { due_end: next })}
-          />
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Due End</span>
+          <div className="min-w-0 flex-1">
+            <InlineDatePicker
+              value={task.due_end}
+              placeholder="Set end date"
+              includeTime={true}
+              onChange={(next) => void updateTask(task.id, { due_end: next })}
+            />
+          </div>
         </div>
 
-        {/* Reminder */}
-        <div className="flex items-center gap-3 sm:col-span-2">
-          <span className="inline-flex w-24 shrink-0 items-center gap-1 text-[#8a8a8a]">
-            <Bell className="h-3 w-3" />
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Project</span>
+          <select
+            aria-label="Project"
+            value={task.project_id ?? ''}
+            onChange={(e) =>
+              void updateTask(task.id, {
+                project_id: e.target.value ? e.target.value : null,
+              })
+            }
+            className="min-w-0 flex-1 rounded px-1.5 py-1 text-[13px] text-[#e6e6e6] bg-transparent transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
+          >
+            <option value="" className="bg-[#202020]">
+              None
+            </option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id} className="bg-[#202020]">
+                {p.title}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Project Rollup</span>
+          <span className="px-1.5 text-[13px] text-[#cfcfcf]">
+            {task.project_status ?? '—'}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Sprint</span>
+          <select
+            aria-label="Sprint"
+            value={task.sprint_id ?? ''}
+            onChange={(e) =>
+              void updateTask(task.id, {
+                sprint_id: e.target.value ? e.target.value : null,
+              })
+            }
+            className="min-w-0 flex-1 rounded px-1.5 py-1 text-[13px] text-[#e6e6e6] bg-transparent transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
+          >
+            <option value="" className="bg-[#202020]">
+              None
+            </option>
+            {sprints.map((s) => (
+              <option key={s.id} value={s.id} className="bg-[#202020]">
+                {s.title} ({s.sprint_status})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Parent-task</span>
+          <select
+            aria-label="Parent-task"
+            value={task.parent_task_id ?? ''}
+            onChange={(e) =>
+              void updateTask(task.id, {
+                parent_task_id: e.target.value ? e.target.value : null,
+              })
+            }
+            className="min-w-0 flex-1 rounded px-1.5 py-1 text-[13px] text-[#e6e6e6] bg-transparent transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
+          >
+            <option value="" className="bg-[#202020]">
+              None
+            </option>
+            {eligibleParentTasks.map((pt) => (
+              <option key={pt.id} value={pt.id} className="bg-[#202020]">
+                {pt.title}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex items-center gap-3 py-1 sm:col-span-2">
+          <span className="inline-flex w-28 shrink-0 items-center gap-1.5 text-[#8f8f8f]">
+            <Bell className="h-3.5 w-3.5" />
             Reminder
           </span>
           <div className="flex flex-wrap items-center gap-2">
@@ -316,7 +397,7 @@ export function TaskDetailView({
                   reminder_sent: false,
                 });
               }}
-              className="rounded border border-[#343434] bg-[#252525] px-2 py-1 text-xs text-[#e6e6e6] focus:border-sky-500 focus:outline-none"
+              className="rounded bg-transparent px-1.5 py-1 text-[13px] tabular-nums text-[#e6e6e6] transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
             />
             {task.reminder_at && (
               <button
@@ -324,97 +405,22 @@ export function TaskDetailView({
                 onClick={() =>
                   void updateTask(task.id, { reminder_at: null, reminder_sent: false })
                 }
-                className="rounded p-1 text-[#8a8a8a] hover:bg-[#2a2a2a] hover:text-white"
+                className="rounded p-1 text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.06] hover:text-[#ececec]"
                 title="Clear reminder"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
             {task.reminder_sent && (
-              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] text-emerald-300">
+              <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[13px] text-emerald-300">
                 Sent
               </span>
             )}
           </div>
         </div>
 
-        {/* Project */}
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Project</span>
-          <select
-            aria-label="Project"
-            value={task.project_id ?? ''}
-            onChange={(e) =>
-              void updateTask(task.id, {
-                project_id: e.target.value ? e.target.value : null,
-              })
-            }
-            className="min-w-0 flex-1 rounded border border-[#343434] bg-[#252525] px-2 py-1 text-xs text-[#e6e6e6] focus:border-sky-500 focus:outline-none"
-          >
-            <option value="">None</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.title}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Project Rollup (live read-only) */}
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Project Rollup</span>
-          <span className="rounded border border-[#2f2f2f] bg-[#252525] px-2 py-0.5 text-xs text-[#cfcfcf]">
-            {task.project_status ?? '—'}
-          </span>
-        </div>
-
-        {/* Sprint (single) */}
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Sprint</span>
-          <select
-            aria-label="Sprint"
-            value={task.sprint_id ?? ''}
-            onChange={(e) =>
-              void updateTask(task.id, {
-                sprint_id: e.target.value ? e.target.value : null,
-              })
-            }
-            className="min-w-0 flex-1 rounded border border-[#343434] bg-[#252525] px-2 py-1 text-xs text-[#e6e6e6] focus:border-sky-500 focus:outline-none"
-          >
-            <option value="">None</option>
-            {sprints.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title} ({s.sprint_status})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Parent-task (single) */}
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Parent-task</span>
-          <select
-            aria-label="Parent-task"
-            value={task.parent_task_id ?? ''}
-            onChange={(e) =>
-              void updateTask(task.id, {
-                parent_task_id: e.target.value ? e.target.value : null,
-              })
-            }
-            className="min-w-0 flex-1 rounded border border-[#343434] bg-[#252525] px-2 py-1 text-xs text-[#e6e6e6] focus:border-sky-500 focus:outline-none"
-          >
-            <option value="">None</option>
-            {eligibleParentTasks.map((pt) => (
-              <option key={pt.id} value={pt.id}>
-                {pt.title}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Tags */}
-        <div className="flex items-start gap-3 sm:col-span-2">
-          <span className="w-24 shrink-0 pt-1 text-[#8a8a8a]">Tags</span>
+        <div className="flex items-start gap-3 py-1 sm:col-span-2">
+          <span className="w-28 shrink-0 pt-1 text-[#8f8f8f]">Tags</span>
           <div className="flex-1">
             <TagSelector
               scope="task"
@@ -429,8 +435,8 @@ export function TaskDetailView({
         </div>
       </div>
 
-      {/* BlockNote Body ("What's up?") */}
-      <div className="rounded-lg border border-[#2e2e2e] bg-[#202020] p-3">
+      {/* Thin Horizontal Hairline + Borderless BlockNote Canvas */}
+      <div className="border-t border-white/[0.07] pt-5">
         <MarkdownBlockEditor
           key={task.id}
           markdown={task.body}
@@ -443,14 +449,14 @@ export function TaskDetailView({
         />
       </div>
 
-      {/* Reciprocal Sub-tasks */}
-      <section className="rounded-lg border border-[#2e2e2e] bg-[#202020]">
-        <div className="flex items-center justify-between border-b border-[#2e2e2e] px-4 py-3">
+      {/* Clean Hairline Sub-tasks Section */}
+      <section className="border-t border-white/[0.07] pt-5">
+        <div className="flex items-center justify-between gap-3 pb-3">
           <div className="flex items-center gap-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#cfcfcf]">
+            <h3 className="text-[15px] font-semibold text-[#ececec]">
               Sub-tasks
             </h3>
-            <span className="rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[11px] text-[#9b9b9b]">
+            <span className="text-[13px] tabular-nums text-[#787878]">
               {task.subtasks_done_count}/{task.subtasks_count}
             </span>
           </div>
@@ -459,24 +465,24 @@ export function TaskDetailView({
             <button
               type="button"
               onClick={() => setLinkingExisting((v) => !v)}
-              className="inline-flex items-center gap-1 rounded border border-[#343434] bg-[#252525] px-2 py-1 text-[11px] text-[#b5b5b5] hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-[#ececec]"
             >
-              <Link2 className="h-3 w-3" />
+              <Link2 className="h-3.5 w-3.5" />
               Link existing
             </button>
             <button
               type="button"
               onClick={() => setAddingSubtask(true)}
-              className="inline-flex items-center gap-1 rounded bg-sky-600 px-2 py-1 text-[11px] font-medium text-white hover:bg-sky-500"
+              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-2.5 py-1 text-[13px] font-medium text-[#e6e6e6] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
             >
-              <Plus className="h-3 w-3" />
+              <Plus className="h-3.5 w-3.5" />
               Add sub-task
             </button>
           </div>
         </div>
 
         {linkingExisting && (
-          <div className="flex items-center gap-2 border-b border-[#2a2a2a] bg-[#252525] px-4 py-2 text-xs">
+          <div className="mb-2 flex items-center gap-2 border-b border-white/[0.06] pb-3 text-[13px]">
             <select
               aria-label="Select existing task to link as sub-task"
               defaultValue=""
@@ -487,7 +493,7 @@ export function TaskDetailView({
                   void linkSubtask(task.id, childId);
                 }
               }}
-              className="flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2 py-1 text-xs text-[#e6e6e6] focus:outline-none"
+              className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] focus:outline-none"
             >
               <option value="">Choose an existing task to link...</option>
               {linkableSubtasks.map((cand) => (
@@ -499,16 +505,16 @@ export function TaskDetailView({
             <button
               type="button"
               onClick={() => setLinkingExisting(false)}
-              className="text-xs text-[#8a8a8a] hover:text-white"
+              className="px-2 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
             >
               Cancel
             </button>
           </div>
         )}
 
-        <div className="divide-y divide-[#2a2a2a]">
+        <div className="divide-y divide-white/[0.06]">
           {subtasks.length === 0 ? (
-            <div className="px-4 py-4 text-xs text-[#7f7f7f]">
+            <div className="py-4 text-[13px] text-[#787878]">
               No sub-tasks linked yet.
             </div>
           ) : (
@@ -517,7 +523,7 @@ export function TaskDetailView({
               return (
                 <div
                   key={sub.id}
-                  className="flex items-center justify-between gap-3 px-4 py-2 text-xs hover:bg-[#252525]"
+                  className="group flex items-center justify-between gap-3 px-1 py-2 text-[13px] transition-colors duration-150 ease-out hover:bg-white/[0.03]"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <button
@@ -527,10 +533,10 @@ export function TaskDetailView({
                           judul: isDone ? 'To-do' : 'Done',
                         })
                       }
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition ${
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors duration-150 ease-out ${
                         isDone
-                          ? 'border-emerald-500 bg-emerald-500/20 text-emerald-300'
-                          : 'border-[#444] bg-[#191919] text-transparent hover:border-[#666]'
+                          ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
+                          : 'border-white/20 bg-transparent text-transparent hover:border-white/40'
                       }`}
                       aria-label={`Toggle ${sub.title}`}
                     >
@@ -539,15 +545,15 @@ export function TaskDetailView({
                     <button
                       type="button"
                       onClick={() => handleOpenRelatedTask(sub.id)}
-                      className={`truncate text-left hover:underline ${
-                        isDone ? 'text-[#7f7f7f] line-through' : 'text-[#e6e6e6]'
+                      className={`truncate text-left text-[14px] hover:underline ${
+                        isDone ? 'text-[#787878] line-through' : 'text-[#e6e6e6]'
                       }`}
                     >
                       {sub.title}
                     </button>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[10px] text-[#9b9b9b]">
+                    <span className="text-[13px] text-[#8f8f8f]">
                       {sub.judul ?? 'Blank'}
                     </span>
                     <button
@@ -556,9 +562,9 @@ export function TaskDetailView({
                         void updateTask(sub.id, { parent_task_id: null })
                       }
                       title="Unlink sub-task"
-                      className="rounded p-1 text-[#7f7f7f] hover:bg-[#2f2f2f] hover:text-white"
+                      className="rounded p-1 text-[#787878] opacity-0 transition-opacity duration-150 ease-out hover:bg-white/[0.06] hover:text-[#ececec] group-hover:opacity-100"
                     >
-                      <Unlink className="h-3 w-3" />
+                      <Unlink className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 </div>
@@ -573,7 +579,7 @@ export function TaskDetailView({
               e.preventDefault();
               void handleAddSubtask();
             }}
-            className="flex items-center gap-2 border-t border-[#2e2e2e] px-4 py-2"
+            className="flex items-center gap-2 border-t border-white/[0.06] pt-3"
           >
             <input
               autoFocus
@@ -587,11 +593,11 @@ export function TaskDetailView({
                 }
               }}
               placeholder="Sub-task title..."
-              className="flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6e6e6e] focus:border-sky-500 focus:outline-none"
+              className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
             />
             <button
               type="submit"
-              className="rounded bg-sky-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-sky-500"
+              className="rounded-md bg-[#2383e2] px-3 py-1.5 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
             >
               Add
             </button>
@@ -601,7 +607,7 @@ export function TaskDetailView({
                 setAddingSubtask(false);
                 setNewSubtaskTitle('');
               }}
-              className="rounded px-2 py-1 text-xs text-[#8a8a8a] hover:text-white"
+              className="rounded-md px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
             >
               Cancel
             </button>

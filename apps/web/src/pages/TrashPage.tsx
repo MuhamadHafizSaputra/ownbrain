@@ -2,14 +2,13 @@ import { useMemo, useState } from 'react';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import type { EntityType, TrashItem } from '@second-brain/core';
 import type { TrashPageProps } from '../components/contracts';
-import { PageHeader } from '../components/InlinePickers';
 import { useVault } from '../context/VaultContext';
 
-const TYPE_BADGE_STYLES: Record<EntityType, string> = {
-  project: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
-  task: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
-  note: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
-  sprint: 'border-purple-500/30 bg-purple-500/10 text-purple-300',
+const TYPE_LABEL_STYLES: Record<EntityType, string> = {
+  project: 'bg-sky-500/15 text-sky-300',
+  task: 'bg-emerald-500/15 text-emerald-300',
+  note: 'bg-amber-500/15 text-amber-300',
+  sprint: 'bg-purple-500/15 text-purple-300',
 };
 
 export function TrashPage({ onRestored }: TrashPageProps) {
@@ -53,32 +52,36 @@ export function TrashPage({ onRestored }: TrashPageProps) {
   ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-6 py-6">
-      <PageHeader
-        title="Trash"
-        subtitle="Soft-deleted markdown items in vault/.trash/ can be restored or permanently removed."
-        actions={
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'dashboard' })}
-            className="rounded-md border border-[#2f2f2f] bg-[#252525] px-3 py-1.5 text-xs text-[#cfcfcf] hover:bg-[#2f2f2f]"
-          >
-            Back to Dashboard
-          </button>
-        }
-      />
+    <div className="mx-auto max-w-5xl space-y-6 px-6 py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#ececec]">
+            Trash
+          </h1>
+          <p className="mt-1 text-[13px] text-[#8f8f8f]">
+            Soft-deleted markdown items in vault/.trash/ can be restored or permanently removed.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate({ page: 'dashboard' })}
+          className="rounded-md border border-white/[0.08] bg-[#252525] px-3 py-1.5 text-[13px] font-medium text-[#dcdcdc] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
+        >
+          Back to Dashboard
+        </button>
+      </header>
 
-      {/* Filter pills */}
-      <div className="flex flex-wrap items-center gap-1.5 border-b border-[#2e2e2e] pb-3">
+      {/* Understated Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-white/[0.07]">
         {filterTabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setFilterType(tab.id)}
-            className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+            className={`border-b-2 px-3 py-2 text-[13px] font-medium tabular-nums transition-colors duration-150 ease-out ${
               filterType === tab.id
-                ? 'bg-[#2f2f2f] text-white'
-                : 'text-[#8a8a8a] hover:bg-[#252525] hover:text-[#e6e6e6]'
+                ? 'border-[#ececec] text-[#ececec]'
+                : 'border-transparent text-[#8f8f8f] hover:text-[#d4d4d4]'
             }`}
           >
             {tab.label}
@@ -87,66 +90,73 @@ export function TrashPage({ onRestored }: TrashPageProps) {
       </div>
 
       {filteredItems.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[#2e2e2e] bg-[#202020] py-14 text-center">
-          <Trash2 className="h-7 w-7 text-[#666]" />
-          <p className="mt-3 text-sm font-medium text-[#cfcfcf]">Trash is empty</p>
-          <p className="mt-1 text-xs text-[#7f7f7f]">
+        <div className="py-10">
+          <div className="flex items-center gap-2 text-[#8f8f8f]">
+            <Trash2 className="h-4 w-4" />
+            <p className="text-[14px] font-medium text-[#ececec]">Trash is empty</p>
+          </div>
+          <p className="mt-1 text-[13px] text-[#787878]">
             Deleted Projects, Tasks, Notes, and Sprints appear here.
           </p>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-[#2e2e2e] bg-[#202020]">
-          <table className="w-full border-collapse text-left text-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-[13px]">
             <thead>
-              <tr className="border-b border-[#2e2e2e] text-[#8a8a8a]">
-                <th className="px-4 py-2.5 font-medium">Type</th>
-                <th className="px-4 py-2.5 font-medium">Title</th>
-                <th className="px-4 py-2.5 font-medium">Original path</th>
-                <th className="px-4 py-2.5 font-medium">Deleted at</th>
-                <th className="px-4 py-2.5 font-medium text-right">Actions</th>
+              <tr className="border-b border-white/[0.07] text-[#8f8f8f]">
+                <th className="py-2.5 pr-4 font-medium">Type</th>
+                <th className="px-3 py-2.5 font-medium">Title</th>
+                <th className="px-3 py-2.5 font-medium">Original path</th>
+                <th className="px-3 py-2.5 font-medium">Deleted at</th>
+                <th className="py-2.5 pl-3 text-right font-medium">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#2a2a2a]">
+            <tbody className="divide-y divide-white/[0.06]">
               {filteredItems.map((item) => {
                 const isBusy = busyId === item.trash_id;
                 const isConfirming = confirmPurgeId === item.trash_id;
                 return (
-                  <tr key={item.trash_id} className="transition hover:bg-[#252525]">
-                    <td className="px-4 py-3">
+                  <tr
+                    key={item.trash_id}
+                    className="transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                  >
+                    <td className="py-3 pr-4">
                       <span
-                        className={`inline-block rounded border px-2 py-0.5 text-[11px] font-medium capitalize ${
-                          TYPE_BADGE_STYLES[item.type]
+                        className={`inline-block rounded px-2 py-0.5 text-[13px] font-medium capitalize ${
+                          TYPE_LABEL_STYLES[item.type]
                         }`}
                       >
                         {item.type}
                       </span>
                     </td>
-                    <td className="px-4 py-3 font-medium text-[#e6e6e6]">{item.title}</td>
-                    <td className="px-4 py-3 font-mono text-[11px] text-[#8a8a8a]">
+                    <td className="px-3 py-3 font-medium text-[#ececec]">
+                      {item.title}
+                    </td>
+                    <td className="px-3 py-3 text-[#8f8f8f]">
                       {item.original_path}
                     </td>
-                    <td className="px-4 py-3 text-[#9b9b9b]">
+                    <td className="px-3 py-3 tabular-nums text-[#8f8f8f]">
                       {new Date(item.deleted_at).toLocaleString()}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="py-3 pl-3 text-right">
                       <div className="inline-flex items-center justify-end gap-2">
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleRestore(item)}
-                          className="inline-flex items-center gap-1 rounded border border-[#3a3a3a] bg-[#252525] px-2.5 py-1 text-xs font-medium text-[#e6e6e6] transition hover:border-emerald-500/40 hover:bg-emerald-500/10 hover:text-emerald-300 disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-2.5 py-1 text-[13px] font-medium text-[#e6e6e6] transition-colors duration-150 ease-out hover:bg-[#2f2f2f] disabled:opacity-50"
                         >
-                          <RotateCcw className="h-3 w-3" />
+                          <RotateCcw className="h-3.5 w-3.5" />
                           Restore
                         </button>
 
                         {isConfirming ? (
-                          <div className="inline-flex items-center gap-1">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               disabled={isBusy}
                               onClick={() => void handlePurge(item.trash_id)}
-                              className="rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-50"
+                              className="rounded-md bg-red-600 px-2.5 py-1 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-red-500 disabled:opacity-50"
                             >
                               Confirm Delete
                             </button>
@@ -154,7 +164,7 @@ export function TrashPage({ onRestored }: TrashPageProps) {
                               type="button"
                               disabled={isBusy}
                               onClick={() => setConfirmPurgeId(null)}
-                              className="rounded px-2 py-1 text-xs text-[#8a8a8a] hover:text-[#e6e6e6]"
+                              className="rounded-md px-2 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
                             >
                               Cancel
                             </button>
@@ -164,9 +174,9 @@ export function TrashPage({ onRestored }: TrashPageProps) {
                             type="button"
                             disabled={isBusy}
                             onClick={() => setConfirmPurgeId(item.trash_id)}
-                            className="inline-flex items-center gap-1 rounded border border-red-500/20 bg-red-500/10 px-2.5 py-1 text-xs font-medium text-red-300 transition hover:border-red-500/40 hover:bg-red-500/20 disabled:opacity-50"
+                            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"
                           >
-                            <Trash2 className="h-3 w-3" />
+                            <Trash2 className="h-3.5 w-3.5" />
                             Delete Permanently
                           </button>
                         )}

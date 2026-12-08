@@ -83,7 +83,7 @@ describe('Custom Tags, Soft-Delete Trash, and Asset Uploads', () => {
       const restored = await engine.restoreTrashItem(trashed.trash_id);
       expect(restored.id).toBe(task.id);
       expect(restored.file_path).not.toBe(originalPath);
-      expect(path.basename(restored.file_path)).toBe('important-task-2.md');
+      expect(path.basename(restored.file_path)).toBe('Important Task (2).md');
       expect(fs.existsSync(restored.file_path)).toBe(true);
       expect(engine.listTrash()).toEqual([]);
 

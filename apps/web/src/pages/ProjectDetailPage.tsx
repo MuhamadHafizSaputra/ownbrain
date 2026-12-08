@@ -32,10 +32,10 @@ import { MarkdownBlockEditor } from '../components/MarkdownBlockEditor';
 import type { ProjectDetailPageProps } from '../components/contracts';
 
 const JUDUL_ACCENT: Record<TaskJudul, string> = {
-  'To-do': '#94a3b8',
-  'In Progress': '#3b82f6',
+  'To-do': '#8f8f8f',
+  'In Progress': '#2383e2',
   Done: '#10b981',
-  Archived: '#71717a',
+  Archived: '#6b6b6b',
 };
 
 export function ProjectDetailPage({
@@ -81,13 +81,13 @@ export function ProjectDetailPage({
 
   if (!project) {
     return (
-      <div className="p-6 text-sm text-[#9c9c9c]">
+      <div className="p-6 text-[13px] text-[#8f8f8f]">
         <p>Project not found.</p>
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-[#323232] bg-[#252525] px-3 py-1.5 text-xs text-[#e6e6e6] hover:bg-[#2f2f2f]"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#2b2b2b] px-3 py-1.5 text-[13px] text-[#ececec] transition-colors duration-150 hover:bg-[#353535]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Projects
@@ -155,13 +155,13 @@ export function ProjectDetailPage({
   };
 
   return (
-    <div className={compact ? 'space-y-5' : 'mx-auto max-w-6xl space-y-6'}>
+    <div className={compact ? 'space-y-6' : 'mx-auto max-w-5xl space-y-7'}>
       {!compact && (
         <div className="flex items-center justify-between">
           <button
             type="button"
             onClick={() => (onBack ? onBack() : navigate({ page: 'projects' }))}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[#9a9a9a] transition hover:bg-[#252525] hover:text-[#e6e6e6]"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium text-[#8f8f8f] transition-colors duration-150 hover:bg-white/[0.04] hover:text-[#ececec]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Projects
@@ -170,7 +170,7 @@ export function ProjectDetailPage({
           <button
             type="button"
             onClick={() => void handleDeleteProject()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#343434] bg-[#252525] px-2.5 py-1 text-xs text-rose-300 transition hover:border-rose-500/40 hover:bg-rose-500/10"
+            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-rose-300/90 transition-colors duration-150 hover:bg-rose-500/10"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Delete to Trash
@@ -178,8 +178,8 @@ export function ProjectDetailPage({
         </div>
       )}
 
-      {/* Title + Inline Properties Bar */}
-      <div className="rounded-xl border border-[#2d2d2d] bg-[#202020] p-5">
+      {/* Flat Notion Document Header & 2-Column Property List */}
+      <div className="space-y-5 border-b border-white/[0.07] pb-6">
         <input
           type="text"
           value={effectiveTitle}
@@ -190,13 +190,13 @@ export function ProjectDetailPage({
               e.currentTarget.blur();
             }
           }}
-          className="w-full bg-transparent text-2xl font-bold tracking-tight text-[#f4f4f4] focus:outline-none"
+          className="w-full bg-transparent text-3xl font-bold tracking-[-0.02em] text-[#ececec] placeholder-[#5a5a5a] focus:outline-none"
           placeholder="Project name..."
         />
 
-        <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#2c2c2c] pt-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-[#252525] px-3 py-2">
-            <span className="text-xs font-medium text-[#8e8e8e]">Status</span>
+        <div className="grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2">
+          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
+            <span className="text-[13px] text-[#8f8f8f]">Status</span>
             <InlineSelect<ProjectStatus>
               value={project.status}
               options={PROJECT_STATUSES}
@@ -208,8 +208,8 @@ export function ProjectDetailPage({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-[#252525] px-3 py-2">
-            <span className="text-xs font-medium text-[#8e8e8e]">Priority</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
+            <span className="text-[13px] text-[#8f8f8f]">Priority</span>
             <InlineSelect<Priority>
               value={project.priority}
               options={PRIORITIES}
@@ -220,8 +220,8 @@ export function ProjectDetailPage({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-[#252525] px-3 py-2">
-            <span className="text-xs font-medium text-[#8e8e8e]">Tag</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
+            <span className="text-[13px] text-[#8f8f8f]">Tag</span>
             <TagSelector
               scope="project"
               value={project.tags}
@@ -234,24 +234,24 @@ export function ProjectDetailPage({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-[#252525] px-3 py-2">
-            <span className="text-xs font-medium text-[#8e8e8e]">Start Date</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
+            <span className="text-[13px] text-[#8f8f8f]">Start Date</span>
             <InlineDatePicker
               value={project.start_date}
               onChange={(next) => void updateProject(project.id, { start_date: next })}
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-[#252525] px-3 py-2">
-            <span className="text-xs font-medium text-[#8e8e8e]">End Date</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
+            <span className="text-[13px] text-[#8f8f8f]">End Date</span>
             <InlineDatePicker
               value={project.end_date}
               onChange={(next) => void updateProject(project.id, { end_date: next })}
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-[#252525] px-3 py-2">
-            <span className="text-xs font-medium text-[#8e8e8e]">Completion</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
+            <span className="text-[13px] text-[#8f8f8f]">Completion</span>
             <CompletionBar
               completion={project.completion}
               completedCount={project.completed_tasks}
@@ -261,39 +261,34 @@ export function ProjectDetailPage({
         </div>
       </div>
 
-      {/* BlockNote Body */}
-      <section className="space-y-2">
-        <div className="text-xs font-semibold uppercase tracking-wider text-[#8a8a8a]">
-          Project Description & Notes
-        </div>
-        <MarkdownBlockEditor
-          key={project.id}
-          markdown={project.body}
-          onUploadAsset={uploadAsset}
-          onChange={(nextMd) => void updateProject(project.id, { body: nextMd })}
-          minHeight={220}
-        />
-      </section>
+      {/* Borderless BlockNote Document Canvas */}
+      <MarkdownBlockEditor
+        key={project.id}
+        markdown={project.body}
+        onUploadAsset={uploadAsset}
+        onChange={(nextMd) => void updateProject(project.id, { body: nextMd })}
+        minHeight={220}
+      />
 
-      {/* Isolated Project Tasks (D3a + D3b) */}
-      <section className="space-y-3 rounded-xl border border-[#2d2d2d] bg-[#202020] p-4">
+      {/* Isolated Project Tasks */}
+      <section className="space-y-4 border-t border-white/[0.07] pt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <CheckSquare className="h-4 w-4 text-blue-400" />
-            <h2 className="text-sm font-semibold text-[#efefef]">Project tasks</h2>
-            <span className="rounded-full bg-[#2c2c2c] px-2 py-0.5 text-[11px] tabular-nums text-[#9c9c9c]">
+            <CheckSquare className="h-4 w-4 text-[#8f8f8f]" />
+            <h2 className="text-[15px] font-semibold text-[#ececec]">Project tasks</h2>
+            <span className="text-[13px] tabular-nums text-[#787878]">
               {projectTasks.length}
             </span>
           </div>
 
-          <div className="flex items-center gap-1 rounded-lg border border-[#2f2f2f] bg-[#191919] p-0.5">
+          <div className="flex items-center gap-1 rounded-md bg-white/[0.04] p-0.5">
             <button
               type="button"
               onClick={() => setTaskTab('board')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ${
                 taskTab === 'board'
-                  ? 'bg-[#2f2f2f] text-white'
-                  : 'text-[#969696] hover:text-white'
+                  ? 'bg-white/[0.08] text-[#ececec]'
+                  : 'text-[#8f8f8f] hover:text-[#ececec]'
               }`}
             >
               <Kanban className="h-3.5 w-3.5" />
@@ -302,10 +297,10 @@ export function ProjectDetailPage({
             <button
               type="button"
               onClick={() => setTaskTab('tasks')}
-              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ${
                 taskTab === 'tasks'
-                  ? 'bg-[#2f2f2f] text-white'
-                  : 'text-[#969696] hover:text-white'
+                  ? 'bg-white/[0.08] text-[#ececec]'
+                  : 'text-[#8f8f8f] hover:text-[#ececec]'
               }`}
             >
               <Table2 className="h-3.5 w-3.5" />
@@ -327,123 +322,127 @@ export function ProjectDetailPage({
             renderCard={(task) => (
               <div
                 onClick={() => openDrawer('task', task.id)}
-                className="cursor-pointer rounded-lg border border-[#303030] bg-[#252525] p-3 transition hover:border-[#424242] hover:bg-[#2a2a2a]"
+                className="cursor-pointer rounded-md border border-white/[0.06] bg-[#222222] p-3 transition-colors duration-150 ease-out hover:bg-[#272727]"
               >
                 <div className="text-sm font-medium text-[#ececec]">{task.title}</div>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  {task.priority && <PriorityBadge value={task.priority} />}
-                  {task.due && (
-                    <span className="rounded bg-[#1d1d1d] px-1.5 py-0.5 text-[11px] text-[#a0a0a0]">
-                      {task.due.slice(0, 10)}
-                    </span>
-                  )}
-                  {task.subtasks_count > 0 && (
-                    <span className="rounded bg-[#1d1d1d] px-1.5 py-0.5 text-[11px] text-[#9b9b9b]">
-                      {task.subtasks_done_count}/{task.subtasks_count} sub
-                    </span>
-                  )}
-                </div>
+                {(task.priority || task.due || task.subtasks_count > 0) && (
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {task.priority && <PriorityBadge value={task.priority} />}
+                    {task.due && (
+                      <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[12px] tabular-nums text-[#8f8f8f]">
+                        {task.due.slice(0, 10)}
+                      </span>
+                    )}
+                    {task.subtasks_count > 0 && (
+                      <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[12px] tabular-nums text-[#8f8f8f]">
+                        {task.subtasks_done_count}/{task.subtasks_count} sub
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           />
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-[#2d2d2d]">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead className="border-b border-[#2d2d2d] bg-[#1a1a1a] text-[#8d8d8d]">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Task name</th>
-                  <th className="px-3 py-2 font-medium">Judul</th>
-                  <th className="px-3 py-2 font-medium">Due</th>
-                  <th className="px-3 py-2 font-medium">Priority</th>
-                  <th className="px-3 py-2 font-medium">Tags</th>
-                  <th className="px-3 py-2 font-medium">Sprint</th>
-                  <th className="px-3 py-2 font-medium">Sub-tasks</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#292929] bg-[#1d1d1d]">
-                {projectTasks.map((task) => {
-                  const currentSprint = task.sprint_id ? sprintById.get(task.sprint_id) : null;
-                  return (
-                    <tr
-                      key={task.id}
-                      onClick={() => openDrawer('task', task.id)}
-                      className="cursor-pointer transition hover:bg-[#242424]"
-                    >
-                      <td className="px-3 py-2 font-medium text-[#ececec]">{task.title}</td>
-                      <td className="px-3 py-2">
-                        <InlineSelect<TaskJudul>
-                          value={task.judul}
-                          options={TASK_JUDUL_VALUES}
-                          allowNull
-                          placeholder="Blank"
-                          renderOption={(opt) => <StatusBadge value={opt} />}
-                          onChange={(next) => void updateTask(task.id, { judul: next })}
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <InlineDatePicker
-                          value={task.due}
-                          onChange={(next) => void updateTask(task.id, { due: next })}
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <InlineSelect<Priority>
-                          value={task.priority}
-                          options={PRIORITIES}
-                          allowNull
-                          placeholder="—"
-                          renderOption={(opt) => <PriorityBadge value={opt} />}
-                          onChange={(next) => void updateTask(task.id, { priority: next })}
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <TagSelector
-                          scope="task"
-                          value={task.tags}
-                          multiple
-                          onChange={(next) =>
-                            void updateTask(task.id, {
-                              tags: Array.isArray(next) ? next : next ? [next] : [],
-                            })
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <InlineSelect<string>
-                          value={currentSprint?.title ?? null}
-                          options={sprintTitleOptions}
-                          allowNull
-                          placeholder="No sprint"
-                          renderOption={(opt) => (
-                            <span className="text-xs text-[#d4d4d4]">{opt}</span>
-                          )}
-                          onChange={(nextTitle) =>
-                            void updateTask(task.id, {
-                              sprint_id: nextTitle ? sprintByTitle.get(nextTitle) ?? null : null,
-                            })
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2 tabular-nums text-[#9c9c9c]">
-                        {task.subtasks_count > 0
-                          ? `${task.subtasks_done_count}/${task.subtasks_count}`
-                          : '—'}
+          <div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[13px]">
+                <thead className="border-b border-white/[0.07] text-[#8f8f8f]">
+                  <tr>
+                    <th className="py-2 pr-3 font-medium">Task name</th>
+                    <th className="px-3 py-2 font-medium">Judul</th>
+                    <th className="px-3 py-2 font-medium">Due</th>
+                    <th className="px-3 py-2 font-medium">Priority</th>
+                    <th className="px-3 py-2 font-medium">Tags</th>
+                    <th className="px-3 py-2 font-medium">Sprint</th>
+                    <th className="px-3 py-2 font-medium">Sub-tasks</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {projectTasks.map((task) => {
+                    const currentSprint = task.sprint_id ? sprintById.get(task.sprint_id) : null;
+                    return (
+                      <tr
+                        key={task.id}
+                        onClick={() => openDrawer('task', task.id)}
+                        className="cursor-pointer transition-colors duration-150 hover:bg-white/[0.03]"
+                      >
+                        <td className="py-2.5 pr-3 font-medium text-[#ececec]">{task.title}</td>
+                        <td className="px-3 py-2">
+                          <InlineSelect<TaskJudul>
+                            value={task.judul}
+                            options={TASK_JUDUL_VALUES}
+                            allowNull
+                            placeholder="Blank"
+                            renderOption={(opt) => <StatusBadge value={opt} />}
+                            onChange={(next) => void updateTask(task.id, { judul: next })}
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <InlineDatePicker
+                            value={task.due}
+                            onChange={(next) => void updateTask(task.id, { due: next })}
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <InlineSelect<Priority>
+                            value={task.priority}
+                            options={PRIORITIES}
+                            allowNull
+                            placeholder="—"
+                            renderOption={(opt) => <PriorityBadge value={opt} />}
+                            onChange={(next) => void updateTask(task.id, { priority: next })}
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <TagSelector
+                            scope="task"
+                            value={task.tags}
+                            multiple
+                            onChange={(next) =>
+                              void updateTask(task.id, {
+                                tags: Array.isArray(next) ? next : next ? [next] : [],
+                              })
+                            }
+                          />
+                        </td>
+                        <td className="px-3 py-2">
+                          <InlineSelect<string>
+                            value={currentSprint?.title ?? null}
+                            options={sprintTitleOptions}
+                            allowNull
+                            placeholder="No sprint"
+                            renderOption={(opt) => (
+                              <span className="text-[13px] text-[#d4d4d4]">{opt}</span>
+                            )}
+                            onChange={(nextTitle) =>
+                              void updateTask(task.id, {
+                                sprint_id: nextTitle ? sprintByTitle.get(nextTitle) ?? null : null,
+                              })
+                            }
+                          />
+                        </td>
+                        <td className="px-3 py-2 tabular-nums text-[#8f8f8f]">
+                          {task.subtasks_count > 0
+                            ? `${task.subtasks_done_count}/${task.subtasks_count}`
+                            : '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {projectTasks.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-4 text-[13px] text-[#6f6f6f]">
+                        No tasks linked to this project yet.
                       </td>
                     </tr>
-                  );
-                })}
-                {projectTasks.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="px-3 py-5 text-center text-[#707070]">
-                      No tasks linked to this project yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  )}
+                </tbody>
+              </table>
+            </div>
 
-            <div className="flex items-center gap-2 border-t border-[#2a2a2a] bg-[#1a1a1a] px-3 py-2">
-              <Plus className="h-3.5 w-3.5 text-[#888888]" />
+            <div className="flex items-center gap-2 border-t border-white/[0.06] py-2">
+              <Plus className="h-3.5 w-3.5 text-[#787878]" />
               <input
                 type="text"
                 value={newTaskTitle}
@@ -455,13 +454,13 @@ export function ProjectDetailPage({
                   }
                 }}
                 placeholder="+ New task in this project..."
-                className="flex-1 bg-transparent text-xs text-[#ececec] placeholder-[#727272] focus:outline-none"
+                className="flex-1 bg-transparent text-[13px] text-[#ececec] placeholder-[#6f6f6f] focus:outline-none"
               />
               <button
                 type="button"
                 disabled={!newTaskTitle.trim()}
                 onClick={() => void handleQuickCreateTask('To-do')}
-                className="rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-500 disabled:opacity-40"
+                className="rounded-md border border-white/[0.08] bg-[#2b2b2b] px-2.5 py-1 text-[12px] font-medium text-[#ececec] transition-colors duration-150 hover:bg-[#353535] disabled:opacity-40"
               >
                 New task
               </button>
@@ -471,12 +470,12 @@ export function ProjectDetailPage({
       </section>
 
       {/* Linked Notes */}
-      <section className="space-y-3 rounded-xl border border-[#2d2d2d] bg-[#202020] p-4">
+      <section className="space-y-4 border-t border-white/[0.07] pt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-amber-400" />
-            <h2 className="text-sm font-semibold text-[#efefef]">Linked notes</h2>
-            <span className="rounded-full bg-[#2c2c2c] px-2 py-0.5 text-[11px] tabular-nums text-[#9c9c9c]">
+            <FileText className="h-4 w-4 text-[#8f8f8f]" />
+            <h2 className="text-[15px] font-semibold text-[#ececec]">Linked notes</h2>
+            <span className="text-[13px] tabular-nums text-[#787878]">
               {linkedNotes.length}
             </span>
           </div>
@@ -493,12 +492,12 @@ export function ProjectDetailPage({
                 }
               }}
               placeholder="Note title..."
-              className="rounded-md border border-[#323232] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6f6f6f] focus:border-blue-500 focus:outline-none"
+              className="rounded-md border border-white/[0.08] bg-[#202020] px-2.5 py-1 text-[13px] text-[#ececec] placeholder-[#6f6f6f] focus:border-white/25 focus:outline-none"
             />
             <button
               type="button"
               onClick={() => void handleQuickCreateNote()}
-              className="inline-flex items-center gap-1 rounded-md bg-[#2a2a2a] px-2.5 py-1 text-xs font-medium text-[#e6e6e6] hover:bg-[#343434]"
+              className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#2b2b2b] px-2.5 py-1 text-[13px] font-medium text-[#ececec] transition-colors duration-150 hover:bg-[#353535]"
             >
               <Plus className="h-3.5 w-3.5" />
               New note
@@ -507,27 +506,31 @@ export function ProjectDetailPage({
         </div>
 
         {linkedNotes.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-[#2f2f2f] px-4 py-5 text-center text-xs text-[#707070]">
-            No linked notes yet. Create one above to auto-link it to this project.
-          </div>
+          <p className="py-2 text-[13px] text-[#6f6f6f]">
+            No linked notes yet. Create one above to link it to this project.
+          </p>
         ) : (
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
             {linkedNotes.map((note) => (
               <button
                 key={note.id}
                 type="button"
                 onClick={() => openDrawer('note', note.id)}
-                className="flex items-start justify-between gap-2 rounded-lg border border-[#2f2f2f] bg-[#252525] p-3 text-left transition hover:border-[#404040] hover:bg-[#2a2a2a]"
+                className="flex w-full items-center justify-between gap-3 px-1 py-2.5 text-left transition-colors duration-150 hover:bg-white/[0.03]"
               >
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-[#ececec]">{note.title}</div>
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {note.tags.map((t) => (
-                      <TagPill key={t} name={t} />
-                    ))}
-                  </div>
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="truncate text-sm font-medium text-[#ececec]">
+                    {note.title}
+                  </span>
+                  {note.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {note.tags.map((t) => (
+                        <TagPill key={t} name={t} />
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <span className="shrink-0 text-[11px] text-[#7f7f7f]">
+                <span className="shrink-0 text-[12px] tabular-nums text-[#787878]">
                   {note.updated_at.slice(0, 10)}
                 </span>
               </button>

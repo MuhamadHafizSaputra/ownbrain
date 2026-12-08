@@ -8,7 +8,10 @@ import {
   DEFAULT_SPRINT_BODY,
   DEFAULT_TASK_BODY,
   VaultEngine,
+  type VaultChangeEvent,
   parseMarkdownEntity,
+  resolveUniqueFilePath,
+  sanitizeFilename,
 } from '../src/index.js';
 
 const tempDirs: string[] = [];
@@ -30,32 +33,33 @@ afterEach(() => {
   }
 });
 
-describe('Markdown parsing, defaults, slugs, wikilinks & SQLite rebuild', () => {
-  it('applies exact creation defaults and collision-free slug filenames', async () => {
+describe('Markdown parsing, defaults, exact filenames, wikilinks & SQLite rebuild', () => {
+  it('applies exact creation defaults and collision-free title filenames', async () => {
     const { engine, vaultPath } = await createTestEngine();
     try {
-      const p = await engine.createProject({ title: 'Final Project' });
+      const p = await engine.createProject({ title: 'My Cool Project' });
       expect(p.status).toBe('Planning');
       expect(p.body).toBe(DEFAULT_PROJECT_BODY);
-      expect(path.basename(p.file_path)).toBe('final-project.md');
+      expect(path.basename(p.file_path)).toBe('My Cool Project.md');
+      expect(fs.readdirSync(path.join(vaultPath, 'projects'))).toContain('My Cool Project.md');
 
       const t1 = await engine.createTask({ title: 'Final Task' });
       const t2 = await engine.createTask({ title: 'Final Task' });
       const t3 = await engine.createTask({ title: 'Final Task' });
       expect(t1.judul).toBe('To-do');
       expect(t1.body).toBe(DEFAULT_TASK_BODY);
-      expect(path.basename(t1.file_path)).toBe('final-task.md');
-      expect(path.basename(t2.file_path)).toBe('final-task-2.md');
-      expect(path.basename(t3.file_path)).toBe('final-task-3.md');
+      expect(path.basename(t1.file_path)).toBe('Final Task.md');
+      expect(path.basename(t2.file_path)).toBe('Final Task (2).md');
+      expect(path.basename(t3.file_path)).toBe('Final Task (3).md');
 
       const s = await engine.createSprint({ title: 'Sprint 1' });
       expect(s.sprint_status).toBe('Future');
       expect(s.body).toBe(DEFAULT_SPRINT_BODY);
-      expect(path.basename(s.file_path)).toBe('sprint-1.md');
+      expect(path.basename(s.file_path)).toBe('Sprint 1.md');
 
       const n = await engine.createNote({ title: 'Architecture Note' });
       expect(n.body).toBe(DEFAULT_NOTE_BODY);
-      expect(path.basename(n.file_path)).toBe('architecture-note.md');
+      expect(path.basename(n.file_path)).toBe('Architecture Note.md');
 
       // No leftover .tmp files in vault folders.
       for (const folder of ['projects', 'tasks', 'sprints', 'notes']) {
@@ -63,6 +67,114 @@ describe('Markdown parsing, defaults, slugs, wikilinks & SQLite rebuild', () => 
         expect(files.some((f) => f.endsWith('.tmp'))).toBe(false);
       }
     } finally {
+      await engine.close();
+    }
+  });
+
+  it('sanitizes Windows-illegal characters, trailing dots, long titles, and reserved names', () => {
+    expect(sanitizeFilename('My Cool Project')).toBe('My Cool Project');
+    expect(sanitizeFilename('  Project: A / B <test>?*|"\\  \x01  ')).toBe('Project A B test');
+    expect(sanitizeFilename('Trailing dots...   ')).toBe('Trailing dots');
+    expect(sanitizeFilename('...   :::   ')).toBe('Untitled');
+    expect(sanitizeFilename('CON')).toBe('CON (item)');
+    expect(sanitizeFilename('lpt9')).toBe('lpt9 (item)');
+    expect(sanitizeFilename('nul')).toBe('nul (item)');
+
+    const longInput = `${'A'.repeat(99)}.B${'C'.repeat(20)}`;
+    const sanitizedLong = sanitizeFilename(longInput);
+    expect(sanitizedLong.length).toBeLessThanOrEqual(100);
+    expect(sanitizedLong).toBe('A'.repeat(99));
+
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-core-resolve-'));
+    tempDirs.push(tempDir);
+    const existingLower = path.join(tempDir, 'my project.md');
+    fs.writeFileSync(existingLower, 'test', 'utf8');
+
+    const resolvedCase = resolveUniqueFilePath(tempDir, 'My Project', '.md', existingLower);
+    expect(path.basename(resolvedCase)).toBe('My Project.md');
+
+    const resolvedNew = resolveUniqueFilePath(tempDir, 'My Project', '.md');
+    expect(path.basename(resolvedNew)).toBe('My Project (2).md');
+  });
+
+  it('auto-renames .md files on title change across Projects, Tasks, Notes, and Sprints with zero duplicates or watcher echo', async () => {
+    const { engine, vaultPath } = await createTestEngine(true);
+    const events: VaultChangeEvent[] = [];
+    const unsubscribe = engine.onVaultChange((ev) => events.push(ev));
+
+    try {
+      // Project: normal rename + case-only rename + collision rename
+      const proj = await engine.createProject({ title: 'Untitled Project' });
+      const projInitialPath = proj.file_path;
+      expect(path.basename(projInitialPath)).toBe('Untitled Project.md');
+
+      const projRenamed = await engine.updateProject(proj.id, { title: 'Alpha Launch' });
+      expect(path.basename(projRenamed.file_path)).toBe('Alpha Launch.md');
+      expect(fs.existsSync(projInitialPath)).toBe(false);
+      expect(fs.existsSync(projRenamed.file_path)).toBe(true);
+      expect(engine.listProjects()).toHaveLength(1);
+
+      const projLower = await engine.updateProject(proj.id, { title: 'alpha launch' });
+      expect(path.basename(projLower.file_path)).toBe('alpha launch.md');
+      expect(fs.readdirSync(path.join(vaultPath, 'projects'))).toEqual(['alpha launch.md']);
+      expect(engine.listProjects()).toHaveLength(1);
+
+      const projUpper = await engine.updateProject(proj.id, { title: 'Alpha Launch' });
+      expect(path.basename(projUpper.file_path)).toBe('Alpha Launch.md');
+      expect(fs.readdirSync(path.join(vaultPath, 'projects'))).toEqual(['Alpha Launch.md']);
+      expect(engine.listProjects()).toHaveLength(1);
+
+      // Collision on rename: second project renamed to Alpha Launch gets (2)
+      const proj2 = await engine.createProject({ title: 'Beta Project' });
+      const proj2Renamed = await engine.updateProject(proj2.id, { title: 'Alpha Launch' });
+      expect(path.basename(proj2Renamed.file_path)).toBe('Alpha Launch (2).md');
+      expect(fs.readdirSync(path.join(vaultPath, 'projects')).sort()).toEqual([
+        'Alpha Launch (2).md',
+        'Alpha Launch.md',
+      ]);
+      expect(engine.listProjects()).toHaveLength(2);
+
+      // No-op status update on collision entity preserves its (2) filename
+      const proj2UpdatedStatus = await engine.updateProject(proj2.id, { status: 'In Progress' });
+      expect(path.basename(proj2UpdatedStatus.file_path)).toBe('Alpha Launch (2).md');
+
+      // Task rename
+      const task = await engine.createTask({ title: 'Draft Spec', project_id: proj.id });
+      const taskOldPath = task.file_path;
+      const taskRenamed = await engine.updateTask(task.id, { title: 'Finalize Spec' });
+      expect(path.basename(taskRenamed.file_path)).toBe('Finalize Spec.md');
+      expect(fs.existsSync(taskOldPath)).toBe(false);
+      expect(fs.existsSync(taskRenamed.file_path)).toBe(true);
+      expect(engine.listTasks()).toHaveLength(1);
+
+      // Note rename
+      const note = await engine.createNote({ title: 'Meeting Notes', project_ids: [proj.id] });
+      const noteOldPath = note.file_path;
+      const noteRenamed = await engine.updateNote(note.id, { title: 'Architecture Decisions' });
+      expect(path.basename(noteRenamed.file_path)).toBe('Architecture Decisions.md');
+      expect(fs.existsSync(noteOldPath)).toBe(false);
+      expect(fs.existsSync(noteRenamed.file_path)).toBe(true);
+      expect(engine.listNotes()).toHaveLength(1);
+
+      // Sprint rename
+      const sprint = await engine.createSprint({ title: 'Sprint One' });
+      const sprintOldPath = sprint.file_path;
+      const sprintRenamed = await engine.updateSprint(sprint.id, { title: 'Sprint Alpha' });
+      expect(path.basename(sprintRenamed.file_path)).toBe('Sprint Alpha.md');
+      expect(fs.existsSync(sprintOldPath)).toBe(false);
+      expect(fs.existsSync(sprintRenamed.file_path)).toBe(true);
+      expect(engine.listSprints()).toHaveLength(1);
+
+      // Verify internal events carried updated file_path and watcher produced zero external echoes
+      const latestProjEvent = [...events]
+        .reverse()
+        .find((e) => e.source === 'internal' && e.id === proj.id);
+      expect(latestProjEvent?.file_path).toBe(projUpper.file_path);
+
+      await new Promise((r) => setTimeout(r, 200));
+      expect(events.filter((e) => e.source === 'external')).toEqual([]);
+    } finally {
+      unsubscribe();
       await engine.close();
     }
   });

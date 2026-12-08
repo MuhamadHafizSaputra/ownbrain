@@ -6,10 +6,6 @@ import type {
   TaskJudul,
   TaskWithStats,
 } from '@second-brain/core';
-
-const TASK_JUDUL_VALUES: readonly TaskJudul[] = ['To-do', 'In Progress', 'Done', 'Archived'];
-const PRIORITIES: readonly Priority[] = ['Low', 'Medium', 'High'];
-const SPRINT_STATUSES: readonly SprintStatus[] = ['Current', 'Next', 'Future', 'Past', 'Last'];
 import {
   CompletionBar,
   InlineDatePicker,
@@ -20,6 +16,10 @@ import { KanbanBoard } from '../components/KanbanBoard';
 import { MarkdownBlockEditor } from '../components/MarkdownBlockEditor';
 import { useVault } from '../context/VaultContext';
 
+const TASK_JUDUL_VALUES: readonly TaskJudul[] = ['To-do', 'In Progress', 'Done', 'Archived'];
+const PRIORITIES: readonly Priority[] = ['Low', 'Medium', 'High'];
+const SPRINT_STATUSES: readonly SprintStatus[] = ['Current', 'Next', 'Future', 'Past', 'Last'];
+
 export interface SprintDetailPageProps {
   sprintId: string;
   compact?: boolean;
@@ -28,8 +28,8 @@ export interface SprintDetailPageProps {
 
 const JUDUL_COLUMNS: Array<{ id: TaskJudul; title: string; accentColor: string }> = [
   { id: 'To-do', title: 'To-do', accentColor: '#71717a' },
-  { id: 'In Progress', title: 'In Progress', accentColor: '#38bdf8' },
-  { id: 'Done', title: 'Done', accentColor: '#22c55e' },
+  { id: 'In Progress', title: 'In Progress', accentColor: '#3b82f6' },
+  { id: 'Done', title: 'Done', accentColor: '#10b981' },
   { id: 'Archived', title: 'Archived', accentColor: '#52525b' },
 ];
 
@@ -68,13 +68,13 @@ export function SprintDetailPage({
 
   if (!sprint) {
     return (
-      <div className="p-6 text-sm text-[#8a8a8a]">
+      <div className="p-6 text-[13px] text-[#8f8f8f]">
         Sprint not found.{' '}
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="text-sky-400 hover:underline"
+            className="text-[#ececec] underline hover:text-white"
           >
             Go back
           </button>
@@ -124,13 +124,13 @@ export function SprintDetailPage({
   }));
 
   return (
-    <div className={compact ? 'space-y-5 p-4' : 'mx-auto max-w-6xl space-y-6 px-6 py-6'}>
+    <div className={compact ? 'space-y-6 px-5 py-4' : 'mx-auto max-w-6xl space-y-6 px-6 py-8'}>
       {!compact && (
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => (onBack ? onBack() : navigate({ page: 'sprints' }))}
-            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-[#9b9b9b] transition hover:bg-[#252525] hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-[#ececec]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Sprints
@@ -138,7 +138,7 @@ export function SprintDetailPage({
           <button
             type="button"
             onClick={() => void handleDelete()}
-            className="inline-flex items-center gap-1 rounded border border-red-500/20 bg-red-500/10 px-2.5 py-1 text-xs text-red-300 hover:bg-red-500/20"
+            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-red-500/10 hover:text-red-300"
           >
             <Trash2 className="h-3.5 w-3.5" />
             Delete
@@ -146,9 +146,9 @@ export function SprintDetailPage({
         </div>
       )}
 
-      {/* Title */}
-      <div className="flex items-center gap-2">
-        <Zap className="h-5 w-5 shrink-0 text-purple-400" />
+      {/* Flat Document Title */}
+      <div className="flex items-center gap-2.5">
+        <Zap className="h-5 w-5 shrink-0 text-[#8f8f8f]" />
         <input
           type="text"
           value={titleDraft}
@@ -158,45 +158,29 @@ export function SprintDetailPage({
             if (e.key === 'Enter') e.currentTarget.blur();
           }}
           placeholder="Sprint name"
-          className="w-full bg-transparent text-2xl font-bold text-[#f5f5f5] placeholder-[#5a5a5a] focus:outline-none"
+          className="w-full bg-transparent text-[28px] font-semibold leading-tight tracking-tight text-[#ececec] placeholder-[#5a5a5a] focus:outline-none"
         />
       </div>
 
-      {/* Properties */}
-      <div className="grid grid-cols-1 gap-3 rounded-lg border border-[#2e2e2e] bg-[#202020] p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Status</span>
-          <InlineSelect<SprintStatus>
-            value={sprint.sprint_status}
-            options={SPRINT_STATUSES}
-            allowNull={false}
-            onChange={(next) => {
-              if (next) void updateSprint(sprint.id, { sprint_status: next });
-            }}
-          />
+      {/* Borderless 2-Column Property Rows */}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-2 text-[13px] sm:grid-cols-2">
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Status</span>
+          <div className="min-w-0 flex-1">
+            <InlineSelect<SprintStatus>
+              value={sprint.sprint_status}
+              options={SPRINT_STATUSES}
+              allowNull={false}
+              onChange={(next) => {
+                if (next) void updateSprint(sprint.id, { sprint_status: next });
+              }}
+            />
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Start Date</span>
-          <InlineDatePicker
-            value={sprint.start_date}
-            placeholder="Start"
-            onChange={(next) => void updateSprint(sprint.id, { start_date: next })}
-          />
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">End Date</span>
-          <InlineDatePicker
-            value={sprint.end_date}
-            placeholder="End"
-            onChange={(next) => void updateSprint(sprint.id, { end_date: next })}
-          />
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span className="w-20 shrink-0 text-[#8a8a8a]">Progress</span>
-          <div className="flex-1">
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Progress</span>
+          <div className="min-w-0 flex-1">
             <CompletionBar
               completion={sprint.completion}
               completedCount={sprint.completed_tasks}
@@ -205,11 +189,33 @@ export function SprintDetailPage({
             />
           </div>
         </div>
+
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">Start Date</span>
+          <div className="min-w-0 flex-1">
+            <InlineDatePicker
+              value={sprint.start_date}
+              placeholder="Start"
+              onChange={(next) => void updateSprint(sprint.id, { start_date: next })}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 py-1">
+          <span className="w-28 shrink-0 text-[#8f8f8f]">End Date</span>
+          <div className="min-w-0 flex-1">
+            <InlineDatePicker
+              value={sprint.end_date}
+              placeholder="End"
+              onChange={(next) => void updateSprint(sprint.id, { end_date: next })}
+            />
+          </div>
+        </div>
       </div>
 
-      {/* Sprint Notes */}
+      {/* Thin Horizontal Hairline + Borderless Sprint Notes */}
       {!compact && (
-        <div className="rounded-lg border border-[#2e2e2e] bg-[#202020] p-3">
+        <div className="border-t border-white/[0.07] pt-5">
           <MarkdownBlockEditor
             key={sprint.id}
             markdown={sprint.body}
@@ -223,24 +229,24 @@ export function SprintDetailPage({
         </div>
       )}
 
-      {/* Auto-filtered Sprint Tasks */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
+      {/* Clean Hairline Sprint Tasks Section */}
+      <section className="space-y-4 border-t border-white/[0.07] pt-5">
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-[#f3f3f3]">Sprint tasks</h2>
-            <span className="rounded bg-[#252525] px-1.5 py-0.5 text-[11px] text-[#9b9b9b]">
+            <h2 className="text-[15px] font-semibold text-[#ececec]">Sprint tasks</h2>
+            <span className="text-[13px] tabular-nums text-[#787878]">
               {sprintTasks.length}
             </span>
           </div>
 
-          <div className="flex items-center gap-1 rounded-md border border-[#2e2e2e] bg-[#202020] p-0.5 text-xs">
+          <div className="flex items-center gap-0.5 rounded-md border border-white/[0.08] bg-[#222222] p-0.5 text-[13px]">
             <button
               type="button"
               onClick={() => setViewMode('table')}
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 ${
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 transition-colors duration-150 ease-out ${
                 viewMode === 'table'
-                  ? 'bg-[#2f2f2f] text-white'
-                  : 'text-[#8a8a8a] hover:text-white'
+                  ? 'bg-[#2f2f2f] text-[#ececec]'
+                  : 'text-[#8f8f8f] hover:text-[#ececec]'
               }`}
             >
               <Table2 className="h-3.5 w-3.5" />
@@ -249,10 +255,10 @@ export function SprintDetailPage({
             <button
               type="button"
               onClick={() => setViewMode('board')}
-              className={`inline-flex items-center gap-1 rounded px-2 py-1 ${
+              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 transition-colors duration-150 ease-out ${
                 viewMode === 'board'
-                  ? 'bg-[#2f2f2f] text-white'
-                  : 'text-[#8a8a8a] hover:text-white'
+                  ? 'bg-[#2f2f2f] text-[#ececec]'
+                  : 'text-[#8f8f8f] hover:text-[#ececec]'
               }`}
             >
               <LayoutGrid className="h-3.5 w-3.5" />
@@ -278,53 +284,58 @@ export function SprintDetailPage({
             renderCard={(task) => (
               <div
                 onClick={() => openDrawer('task', task.id)}
-                className="cursor-pointer space-y-1.5 rounded-md border border-[#343434] bg-[#252525] p-2.5 text-xs transition hover:border-[#4a4a4a]"
+                className="cursor-pointer space-y-1.5 rounded-md border border-white/[0.06] bg-[#222222] p-2.5 text-[13px] transition-colors duration-150 ease-out hover:bg-[#272727]"
               >
-                <div className="font-medium text-[#e6e6e6]">{task.title}</div>
-                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-[#8a8a8a]">
-                  {task.project_title && (
-                    <span className="rounded bg-[#2f2f2f] px-1.5 py-0.5">
-                      {task.project_title}
-                    </span>
-                  )}
-                  {task.due && <span>{task.due.slice(0, 10)}</span>}
-                  {task.priority && <span>{task.priority}</span>}
-                </div>
+                <div className="font-medium text-[#ececec]">{task.title}</div>
+                {(task.project_title || task.due || task.priority) && (
+                  <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#8f8f8f]">
+                    {task.project_title && (
+                      <span className="truncate">{task.project_title}</span>
+                    )}
+                    {task.due && (
+                      <span className="tabular-nums">{task.due.slice(0, 10)}</span>
+                    )}
+                    {task.priority && <span>{task.priority}</span>}
+                  </div>
+                )}
               </div>
             )}
           />
         ) : (
-          <div className="rounded-lg border border-[#2e2e2e] bg-[#202020]">
+          <div>
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
+              <table className="w-full border-collapse text-left text-[13px]">
                 <thead>
-                  <tr className="border-b border-[#2e2e2e] text-[#8a8a8a]">
-                    <th className="px-4 py-2.5 font-medium">Task name</th>
+                  <tr className="border-b border-white/[0.07] text-[#8f8f8f]">
+                    <th className="py-2.5 pr-4 font-medium">Task name</th>
                     <th className="px-3 py-2.5 font-medium">Judul</th>
                     <th className="px-3 py-2.5 font-medium">Priority</th>
                     <th className="px-3 py-2.5 font-medium">Due</th>
                     <th className="px-3 py-2.5 font-medium">Tags</th>
-                    <th className="px-3 py-2.5 font-medium">Project</th>
+                    <th className="py-2.5 pl-3 font-medium">Project</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#2a2a2a]">
+                <tbody className="divide-y divide-white/[0.06]">
                   {sprintTasks.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="px-4 py-6 text-center text-[#7f7f7f]">
+                      <td colSpan={6} className="py-6 text-[13px] text-[#787878]">
                         No tasks assigned to this sprint yet.
                       </td>
                     </tr>
                   ) : (
                     sprintTasks.map((task) => (
-                      <tr key={task.id} className="hover:bg-[#252525]">
-                        <td className="px-4 py-2.5">
+                      <tr
+                        key={task.id}
+                        className="transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                      >
+                        <td className="py-2.5 pr-4">
                           <button
                             type="button"
                             onClick={() => openDrawer('task', task.id)}
-                            className={`text-left font-medium hover:text-white hover:underline ${
+                            className={`text-left font-medium transition-colors duration-150 ease-out hover:text-white hover:underline ${
                               task.judul === 'Done'
-                                ? 'text-[#7f7f7f] line-through'
-                                : 'text-[#e6e6e6]'
+                                ? 'text-[#787878] line-through'
+                                : 'text-[#ececec]'
                             }`}
                           >
                             {task.title}
@@ -347,7 +358,7 @@ export function SprintDetailPage({
                             onChange={(next) => void updateTask(task.id, { priority: next })}
                           />
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="px-3 py-2.5 tabular-nums">
                           <InlineDatePicker
                             value={task.due}
                             placeholder="Set due"
@@ -365,7 +376,7 @@ export function SprintDetailPage({
                             }}
                           />
                         </td>
-                        <td className="px-3 py-2.5">
+                        <td className="py-2.5 pl-3">
                           <select
                             aria-label={`Project for ${task.title}`}
                             value={task.project_id ?? ''}
@@ -374,7 +385,7 @@ export function SprintDetailPage({
                                 project_id: e.target.value ? e.target.value : null,
                               })
                             }
-                            className="rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-[#cfcfcf] hover:border-[#383838] hover:bg-[#252525] focus:outline-none"
+                            className="rounded bg-transparent px-1.5 py-1 text-[13px] text-[#cfcfcf] transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
                           >
                             <option value="" className="bg-[#202020]">
                               —
@@ -393,7 +404,7 @@ export function SprintDetailPage({
               </table>
             </div>
 
-            <div className="border-t border-[#2e2e2e] px-4 py-2">
+            <div className="border-t border-white/[0.06] pt-2.5">
               {addingTask ? (
                 <form
                   onSubmit={(e) => {
@@ -414,11 +425,11 @@ export function SprintDetailPage({
                       }
                     }}
                     placeholder="New task in this sprint..."
-                    className="flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6e6e6e] focus:border-purple-500 focus:outline-none"
+                    className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="rounded bg-purple-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-purple-500"
+                    className="rounded-md bg-[#2383e2] px-3 py-1.5 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
                   >
                     Add
                   </button>
@@ -428,7 +439,7 @@ export function SprintDetailPage({
                       setAddingTask(false);
                       setNewTaskTitle('');
                     }}
-                    className="rounded px-2 py-1 text-xs text-[#8a8a8a] hover:text-white"
+                    className="rounded-md px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
                   >
                     Cancel
                   </button>
@@ -437,7 +448,7 @@ export function SprintDetailPage({
                 <button
                   type="button"
                   onClick={() => setAddingTask(true)}
-                  className="inline-flex items-center gap-1.5 text-xs text-[#8a8a8a] transition hover:text-[#e6e6e6]"
+                  className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   New task

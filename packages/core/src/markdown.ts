@@ -94,6 +94,37 @@ export function normalizePath(filePath: string): string {
   return path.resolve(filePath).replace(/\\/g, '/').toLowerCase();
 }
 
+function retryOnFsLock(fn: () => void): void {
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    try {
+      fn();
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (code && RETRYABLE_FS_CODES.has(code) && attempt < 5) {
+        sleepSync(15 * attempt);
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
+export function safeRenameSync(srcPath: string, destPath: string): void {
+  retryOnFsLock(() => fs.renameSync(srcPath, destPath));
+}
+
+export function safeUnlinkSync(filePath: string): void {
+  if (!fs.existsSync(filePath)) {
+    return;
+  }
+  retryOnFsLock(() => {
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+  });
+}
+
 export function atomicWriteFileSync(filePath: string, content: string | Uint8Array): void {
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
@@ -106,38 +137,21 @@ export function atomicWriteFileSync(filePath: string, content: string | Uint8Arr
       fs.writeFileSync(tmpPath, content);
     }
 
-    let lastError: unknown;
-    for (let attempt = 1; attempt <= 5; attempt += 1) {
-      try {
-        fs.renameSync(tmpPath, filePath);
-        return;
-      } catch (error) {
-        const code = (error as NodeJS.ErrnoException | undefined)?.code;
-        if (code && RETRYABLE_FS_CODES.has(code)) {
-          lastError = error;
-          sleepSync(15 * attempt);
-          continue;
-        }
-        throw error;
-      }
-    }
-
-    // Fallback when renameSync repeatedly hits Windows AV/indexer EPERM/EACCES locks.
     try {
-      fs.copyFileSync(tmpPath, filePath);
-      fs.unlinkSync(tmpPath);
+      retryOnFsLock(() => fs.renameSync(tmpPath, filePath));
       return;
-    } catch {
-      throw lastError;
+    } catch (lastError) {
+      // Fallback when renameSync repeatedly hits Windows AV/indexer EPERM/EACCES locks.
+      try {
+        fs.copyFileSync(tmpPath, filePath);
+        safeUnlinkSync(tmpPath);
+        return;
+      } catch {
+        throw lastError;
+      }
     }
   } finally {
-    if (fs.existsSync(tmpPath)) {
-      try {
-        fs.unlinkSync(tmpPath);
-      } catch {
-        // Best-effort temp cleanup.
-      }
-    }
+    safeUnlinkSync(tmpPath);
   }
 }
 
@@ -158,18 +172,64 @@ export function slugify(input: string, fallback = 'untitled'): string {
   return base;
 }
 
-export function resolveUniqueFilePath(dir: string, title: string, ext = '.md'): string {
+/**
+ * Sanitizes an entity title into a safe exact filename while preserving casing and spaces.
+ */
+export function sanitizeFilename(input: string, fallback = 'Untitled'): string {
+  const cleanPart = (value: string): string =>
+    value
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/[\s.]+$/g, '');
+
+  const cleaned = cleanPart(input).slice(0, 100).replace(/[\s.]+$/g, '');
+  const base = cleaned || cleanPart(fallback) || 'Untitled';
+  const reservedStem = (base.split('.')[0] ?? base).toLowerCase();
+  if (WINDOWS_RESERVED_NAMES.has(reservedStem)) {
+    return `${base} (item)`;
+  }
+  return base;
+}
+
+function isSameTargetFile(candidate: string, currentFilePath?: string): boolean {
+  if (!currentFilePath) {
+    return false;
+  }
+  const absCandidate = path.resolve(candidate);
+  const absCurrent = path.resolve(currentFilePath);
+  if (absCandidate === absCurrent) {
+    return true;
+  }
+  if (normalizePath(absCandidate) !== normalizePath(absCurrent)) {
+    return false;
+  }
+  try {
+    const statCandidate = fs.statSync(absCandidate);
+    const statCurrent = fs.statSync(absCurrent);
+    return statCandidate.dev === statCurrent.dev && statCandidate.ino === statCurrent.ino;
+  } catch {
+    return process.platform === 'win32' || process.platform === 'darwin';
+  }
+}
+
+export function resolveUniqueFilePath(
+  dir: string,
+  title: string,
+  ext = '.md',
+  currentFilePath?: string,
+): string {
   fs.mkdirSync(dir, { recursive: true });
-  const baseSlug = slugify(title);
-  let candidate = path.join(dir, `${baseSlug}${ext}`);
-  if (!fs.existsSync(candidate)) {
+  const baseName = sanitizeFilename(title);
+  let candidate = path.join(dir, `${baseName}${ext}`);
+  if (!fs.existsSync(candidate) || isSameTargetFile(candidate, currentFilePath)) {
     return candidate;
   }
 
   let counter = 2;
   while (true) {
-    candidate = path.join(dir, `${baseSlug}-${counter}${ext}`);
-    if (!fs.existsSync(candidate)) {
+    candidate = path.join(dir, `${baseName} (${counter})${ext}`);
+    if (!fs.existsSync(candidate) || isSameTargetFile(candidate, currentFilePath)) {
       return candidate;
     }
     counter += 1;

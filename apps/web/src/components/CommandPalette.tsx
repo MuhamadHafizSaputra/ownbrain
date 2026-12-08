@@ -123,7 +123,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       {
         id: 'create_task',
         label: trimmed ? `New Task: "${trimmed}"` : 'New Task',
-        sublabel: 'Create task & open editor',
+        sublabel: 'Create task and open editor',
         icon: Plus,
         onSelect: async () => {
           onClose();
@@ -134,7 +134,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       {
         id: 'create_project',
         label: trimmed ? `New Project: "${trimmed}"` : 'New Project',
-        sublabel: 'Create project & open full page',
+        sublabel: 'Create project and open full page',
         icon: Plus,
         onSelect: async () => {
           onClose();
@@ -145,7 +145,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       {
         id: 'create_note',
         label: trimmed ? `New Note: "${trimmed}"` : 'New Note',
-        sublabel: 'Create note & open editor',
+        sublabel: 'Create note and open editor',
         icon: Plus,
         onSelect: async () => {
           onClose();
@@ -156,7 +156,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       {
         id: 'create_sprint',
         label: trimmed ? `New Sprint: "${trimmed}"` : 'New Sprint',
-        sublabel: 'Create sprint & open detail',
+        sublabel: 'Create sprint and open detail',
         icon: Plus,
         onSelect: async () => {
           onClose();
@@ -181,7 +181,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         {
           id: 'nav_projects',
           label: 'Go to Projects',
-          sublabel: 'Plan & Active boards',
+          sublabel: 'Plan and Active boards',
           icon: FolderKanban,
           onSelect: () => {
             onClose();
@@ -201,7 +201,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         {
           id: 'nav_notes',
           label: 'Go to Notes',
-          sublabel: 'Recently edited & knowledge base',
+          sublabel: 'Recently edited and knowledge base',
           icon: FileText,
           onSelect: () => {
             onClose();
@@ -278,28 +278,28 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/60 px-4 pt-[12vh] backdrop-blur-[1px]"
+      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 px-4 pt-[12vh]"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-[#363636] bg-[#202020] shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-white/[0.08] bg-[#202020] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-[#2e2e2e] px-3.5 py-2.5">
-          <Search className="h-4 w-4 text-[#8a8a8a]" />
+        <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-3.5 py-2.5">
+          <Search className="h-4 w-4 text-[#8f8f8f]" />
           <input
             type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search projects, tasks, notes, sprints, or create new..."
-            className="w-full bg-transparent text-sm text-[#efefef] placeholder-[#727272] focus:outline-none"
+            className="w-full bg-transparent text-sm text-[#ececec] placeholder-[#6f6f6f] focus:outline-none"
           />
-          {searching && <span className="text-[11px] text-[#888888]">Searching...</span>}
+          {searching && <span className="text-[12px] text-[#8f8f8f]">Searching...</span>}
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-[#888888] hover:bg-[#2e2e2e] hover:text-white"
+            className="rounded-md p-1 text-[#8f8f8f] transition-colors duration-150 hover:bg-[#2b2b2b] hover:text-[#ececec]"
             aria-label="Close search"
           >
             <X className="h-4 w-4" />
@@ -316,15 +316,15 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                 type="button"
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => void item.onSelect()}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition ${
-                  active ? 'bg-[#2f2f2f] text-white' : 'text-[#d4d4d4] hover:bg-[#292929]'
+                className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-150 ${
+                  active ? 'bg-white/[0.08] text-[#ececec]' : 'text-[#c8c8c8] hover:bg-white/[0.04]'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0 text-[#929292]" />
+                <Icon className="h-4 w-4 shrink-0 text-[#8f8f8f]" />
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{item.label}</div>
                   {item.sublabel && (
-                    <div className="truncate text-xs text-[#8a8a8a]">{item.sublabel}</div>
+                    <div className="truncate text-[12px] text-[#8f8f8f]">{item.sublabel}</div>
                   )}
                 </div>
               </button>
@@ -332,9 +332,9 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           })}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[#2e2e2e] bg-[#1b1b1b] px-3.5 py-2 text-[11px] text-[#7a7a7a]">
-          <span>↑↓ Navigate • Enter Open/Create • Esc Close</span>
-          <span>Live SQLite Search</span>
+        <div className="flex items-center justify-between border-t border-white/[0.07] bg-[#191919] px-3.5 py-2 text-[12px] text-[#7a7a7a]">
+          <span>Up/Down to navigate, Enter to open, Esc to close</span>
+          <span>Live SQLite search</span>
         </div>
       </div>
     </div>

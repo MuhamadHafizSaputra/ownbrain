@@ -72,6 +72,9 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await expect(page.locator('span', { hasText: /^50%$/ }).first()).toBeVisible();
 
     // Capture Screenshot 3: Project Detail (BlockNote + Project tasks at 50% with Done + To-do cards)
+    await page.locator('main').evaluate((el) => {
+      el.scrollTop = 0;
+    });
     await saveNamedScreenshot(page, '03-project-detail.png');
 
     // D3b: Switch to Tasks table tab inside Project A and change Alpha Task 2 -> Done

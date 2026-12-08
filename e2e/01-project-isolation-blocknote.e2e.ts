@@ -1,5 +1,7 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { findMarkdownByTitle, waitForDiskFileContent } from './helpers';
+import { findMarkdownByTitle, getTempVaultPath, waitForDiskFileContent } from './helpers';
 
 test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
   test('creates two projects, edits Project A properties & BlockNote body without affecting Project B, and verifies .md disk state', async ({
@@ -15,8 +17,21 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     await page.getByRole('button', { name: 'New Project' }).click();
     const titleInputA = page.getByPlaceholder('Project name...');
     await expect(titleInputA).toBeVisible();
+
+    const untitledPath = path.join(getTempVaultPath(), 'projects', 'Untitled Project.md');
+    await expect.poll(() => fs.existsSync(untitledPath)).toBe(true);
+
     await titleInputA.fill('Test Project A');
-    await titleInputA.press('Enter');
+    await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/projects/') && res.request().method() === 'PATCH',
+      ),
+      titleInputA.press('Enter'),
+    ]);
+
+    const projectAPath = path.join(getTempVaultPath(), 'projects', 'Test Project A.md');
+    await expect.poll(() => fs.existsSync(projectAPath)).toBe(true);
+    await expect.poll(() => fs.existsSync(untitledPath)).toBe(false);
 
     // Verify default callout is rendered in BlockNote
     const calloutTitleInput = page.locator('[data-callout="info"] input[placeholder="Callout title..."]');
@@ -68,15 +83,57 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     await page.getByRole('button', { name: 'New Project' }).click();
     const titleInputB = page.getByPlaceholder('Project name...');
     await expect(titleInputB).toBeVisible();
+    await expect.poll(() => fs.existsSync(untitledPath)).toBe(true);
+
     await titleInputB.fill('Test Project B');
-    await titleInputB.press('Enter');
+    await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/projects/') && res.request().method() === 'PATCH',
+      ),
+      titleInputB.press('Enter'),
+    ]);
+
+    const projectBPath = path.join(getTempVaultPath(), 'projects', 'Test Project B.md');
+    await expect.poll(() => fs.existsSync(projectBPath)).toBe(true);
+    await expect.poll(() => fs.existsSync(untitledPath)).toBe(false);
+
+    // Explicitly verify renaming an existing project renames its .md file and deletes the old file
+    await titleInputB.fill('Project Beta Renamed');
+    await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/projects/') && res.request().method() === 'PATCH',
+      ),
+      titleInputB.press('Enter'),
+    ]);
+    const renamedBPath = path.join(getTempVaultPath(), 'projects', 'Project Beta Renamed.md');
+    await expect.poll(() => fs.existsSync(renamedBPath)).toBe(true);
+    await expect.poll(() => fs.existsSync(projectBPath)).toBe(false);
+
+    // Navigate back to Projects board and reopen Project Beta Renamed so React state is settled, then rename back
+    await page.locator('aside nav').getByRole('button', { name: /^Projects/ }).click();
+    await expect(page.getByText('Project Beta Renamed', { exact: true }).first()).toBeVisible();
+    await page.getByText('Project Beta Renamed', { exact: true }).first().click();
+    const titleInputBRenamed = page.getByPlaceholder('Project name...');
+    await expect(titleInputBRenamed).toHaveValue('Project Beta Renamed');
+
+    await titleInputBRenamed.fill('Test Project B');
+    await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/projects/') && res.request().method() === 'PATCH',
+      ),
+      titleInputBRenamed.press('Enter'),
+    ]);
+    await expect.poll(() => fs.existsSync(projectBPath)).toBe(true);
+    await expect.poll(() => fs.existsSync(renamedBPath)).toBe(false);
+    await expect(titleInputBRenamed).toHaveValue('Test Project B');
 
     // Assert Project B in UI does NOT contain Project A's properties or body
     await expect(page.locator('.sb-editor-shell')).not.toContainText('Alpha project architecture notes.');
     await expect(page.locator('.sb-editor-shell')).not.toContainText('Checklist verified for Project A.');
 
-    // Verify Project A on disk: YAML frontmatter + Obsidian callout (> [!info])
+    // Verify Project A on disk: exact filename + YAML frontmatter + Obsidian callout (> [!info])
     const projAFile = findMarkdownByTitle('projects', 'Test Project A');
+    expect(projAFile.filePath).toBe(projectAPath);
     const projAContent = await waitForDiskFileContent(
       projAFile.filePath,
       (c) =>
@@ -89,8 +146,9 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     expect(projAContent).toContain('type: project');
     expect(projAContent).toContain('> [!info] Project Description');
 
-    // Verify Project B on disk is untouched
+    // Verify Project B on disk is untouched and uses exact filename
     const projBFile = findMarkdownByTitle('projects', 'Test Project B');
+    expect(projBFile.filePath).toBe(projectBPath);
     const projBContent = await waitForDiskFileContent(
       projBFile.filePath,
       (c) => c.includes('title: Test Project B') && c.includes('> [!info] Project Description'),

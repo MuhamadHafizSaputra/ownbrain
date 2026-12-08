@@ -42,7 +42,7 @@ function AppShell() {
   const renderMainContent = () => {
     if (loading) {
       return (
-        <div className="flex h-64 items-center justify-center text-sm text-[#8a8a8a]">
+        <div className="flex h-64 items-center justify-center text-[13px] text-[#8f8f8f]">
           Loading Second Brain vault...
         </div>
       );
@@ -50,13 +50,13 @@ function AppShell() {
 
     if (error) {
       return (
-        <div className="mx-auto mt-10 max-w-lg rounded-xl border border-rose-500/30 bg-rose-500/10 p-5 text-sm text-rose-200">
+        <div className="mx-auto mt-10 max-w-lg rounded-lg border border-white/[0.08] bg-[#202020] p-5 text-[13px] text-[#ececec]">
           <div className="font-semibold">Unable to reach Second Brain API</div>
-          <p className="mt-1 text-xs text-rose-300/90">{error}</p>
+          <p className="mt-1 text-[13px] text-[#8f8f8f]">{error}</p>
           <button
             type="button"
             onClick={() => void refreshAll()}
-            className="mt-3 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-500"
+            className="mt-3 rounded-md border border-white/[0.08] bg-[#2b2b2b] px-3 py-1.5 text-[13px] font-medium text-[#ececec] transition-colors duration-150 hover:bg-[#353535]"
           >
             Retry
           </button>
@@ -105,13 +105,13 @@ function AppShell() {
   };
 
   return (
-    <div className="flex h-screen w-screen overflow-hidden bg-[#191919] text-[#e6e6e6]">
+    <div className="flex h-screen w-screen overflow-hidden bg-[#191919] text-[#ececec]">
       <Sidebar
         onOpenSearch={() => setSearchOpen(true)}
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <main className="flex-1 overflow-y-auto bg-[#191919] px-6 py-6 md:px-8">
+      <main className="flex-1 overflow-y-auto bg-[#191919] px-8 py-7 md:px-12">
         {renderMainContent()}
       </main>
 

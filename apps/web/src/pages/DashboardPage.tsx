@@ -5,7 +5,6 @@ import {
   FileText,
   FolderKanban,
   Plus,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import type {
@@ -14,12 +13,12 @@ import type {
   TaskJudul,
   TaskWithStats,
 } from '@second-brain/core';
+import type { DashboardPageProps } from '../components/contracts';
+import { CompletionBar, InlineSelect } from '../components/InlinePickers';
+import { useVault } from '../context/VaultContext';
 
 const TASK_JUDUL_VALUES: readonly TaskJudul[] = ['To-do', 'In Progress', 'Done', 'Archived'];
 const SPRINT_STATUSES: readonly SprintStatus[] = ['Current', 'Next', 'Future', 'Past', 'Last'];
-import type { DashboardPageProps } from '../components/contracts';
-import { CompletionBar, InlineSelect, PageHeader } from '../components/InlinePickers';
-import { useVault } from '../context/VaultContext';
 
 const TODAY_JUDUL_ORDER: Record<string, number> = {
   'To-do': 0,
@@ -130,13 +129,12 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
     });
   };
 
-  const navCards = [
+  const quickNavLinks = [
     {
       label: 'Projects',
       count: projects.length,
       sub: `${projects.filter((p) => p.status === 'In Progress').length} in progress`,
       icon: FolderKanban,
-      accent: 'text-sky-400 bg-sky-500/10 border-sky-500/20',
       onClick: () => navigate({ page: 'projects' }),
     },
     {
@@ -144,7 +142,6 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
       count: tasks.length,
       sub: `${tasks.filter((t) => t.judul !== 'Done' && t.judul !== 'Archived').length} open`,
       icon: CheckSquare,
-      accent: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
       onClick: () => navigate({ page: 'tasks' }),
     },
     {
@@ -152,7 +149,6 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
       count: notes.length,
       sub: 'Markdown vault',
       icon: FileText,
-      accent: 'text-amber-400 bg-amber-500/10 border-amber-500/20',
       onClick: () => navigate({ page: 'notes' }),
     },
     {
@@ -162,7 +158,6 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
         sprints.find((s) => s.sprint_status === 'Current')?.title ??
         'No current sprint',
       icon: Zap,
-      accent: 'text-purple-400 bg-purple-500/10 border-purple-500/20',
       onClick: () => navigate({ page: 'sprints' }),
     },
   ];
@@ -177,96 +172,106 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
   }, []);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-6 py-6">
-      <PageHeader
-        title="Second Brain"
-        subtitle={todayDisplay}
-        actions={
-          <button
-            type="button"
-            onClick={() => navigate({ page: 'tasks', view: 'calendar' })}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#2f2f2f] bg-[#252525] px-3 py-1.5 text-xs font-medium text-[#e6e6e6] transition hover:border-[#404040] hover:bg-[#2f2f2f]"
-          >
-            <CalendarCheck className="h-3.5 w-3.5 text-sky-400" />
-            Open Calendar
-          </button>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-10 px-6 py-8">
+      {/* Calm Workspace Header */}
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-5">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#ececec]">
+            Second Brain
+          </h1>
+          <p className="mt-1 text-[13px] tabular-nums text-[#8f8f8f]">
+            {todayDisplay}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate({ page: 'tasks', view: 'calendar' })}
+          className="inline-flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#252525] px-3 py-1.5 text-[13px] font-medium text-[#e2e2e2] transition-colors duration-150 ease-out hover:bg-[#2e2e2e]"
+        >
+          <CalendarCheck className="h-4 w-4 text-[#8f8f8f]" />
+          Open Calendar
+        </button>
+      </header>
 
-      {/* Navigation Cards */}
-      <section aria-label="Navigation" className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {navCards.map((card) => {
-          const Icon = card.icon;
+      {/* Minimal Monochrome Quick-Nav Row */}
+      <nav
+        aria-label="Navigation"
+        className="grid grid-cols-1 gap-1 border-b border-white/[0.07] pb-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4"
+      >
+        {quickNavLinks.map((item) => {
+          const Icon = item.icon;
           return (
             <button
-              key={card.label}
+              key={item.label}
               type="button"
-              onClick={card.onClick}
-              className="group flex items-start justify-between rounded-lg border border-[#2e2e2e] bg-[#252525] p-4 text-left transition hover:border-[#424242] hover:bg-[#2a2a2a]"
+              onClick={item.onClick}
+              className="group flex items-center justify-between gap-3 rounded-md px-3 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-white/[0.04]"
             >
-              <div>
-                <div className="text-xs font-medium uppercase tracking-wider text-[#9b9b9b]">
-                  {card.label}
+              <div className="flex min-w-0 items-center gap-2.5">
+                <Icon className="h-4 w-4 shrink-0 text-[#8f8f8f] transition-colors duration-150 ease-out group-hover:text-[#ececec]" />
+                <div className="min-w-0">
+                  <div className="text-[14px] font-medium text-[#ececec]">
+                    {item.label}
+                  </div>
+                  <div className="truncate text-[13px] text-[#787878]">
+                    {item.sub}
+                  </div>
                 </div>
-                <div className="mt-1 text-2xl font-semibold text-[#f3f3f3]">
-                  {card.count}
-                </div>
-                <div className="mt-1 truncate text-xs text-[#8a8a8a]">{card.sub}</div>
               </div>
-              <div className={`rounded-md border p-2 ${card.accent}`}>
-                <Icon className="h-4 w-4" />
-              </div>
+              <span className="shrink-0 text-[13px] font-medium tabular-nums text-[#8f8f8f] transition-colors duration-150 ease-out group-hover:text-[#cfcfcf]">
+                {item.count}
+              </span>
             </button>
           );
         })}
-      </section>
+      </nav>
 
       {/* daily tasks + daily routine */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
         {/* daily tasks (today) */}
-        <section className="lg:col-span-2 rounded-lg border border-[#2e2e2e] bg-[#202020]">
-          <div className="flex items-center justify-between border-b border-[#2e2e2e] px-4 py-3">
-            <div className="flex items-center gap-2">
-              <CheckSquare className="h-4 w-4 text-emerald-400" />
-              <h2 className="text-sm font-semibold text-[#f3f3f3]">daily tasks</h2>
-              <span className="rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[11px] text-[#9b9b9b]">
+        <section className="lg:col-span-2">
+          <div className="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
+            <div className="flex items-center gap-2.5">
+              <CheckSquare className="h-4 w-4 text-[#8f8f8f]" />
+              <h2 className="text-[15px] font-semibold text-[#ececec]">daily tasks</h2>
+              <span className="text-[13px] tabular-nums text-[#787878]">
                 today · {visibleTodayTasks.length}
               </span>
             </div>
             <button
               type="button"
               onClick={() => navigate({ page: 'tasks', view: 'today' })}
-              className="text-xs text-[#8a8a8a] hover:text-[#e6e6e6]"
+              className="text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
             >
               View all →
             </button>
           </div>
 
-          <div className="divide-y divide-[#2a2a2a]">
+          <div className="divide-y divide-white/[0.06]">
             {visibleTodayTasks.length === 0 ? (
-              <div className="px-4 py-6 text-center text-xs text-[#7f7f7f]">
+              <div className="py-6 text-[13px] text-[#787878]">
                 No tasks due today. Add one below to plan your day.
               </div>
             ) : (
               visibleTodayTasks.map((task) => (
                 <div
                   key={task.id}
-                  className="flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-[#252525]"
+                  className="flex items-center justify-between gap-3 px-1 py-2.5 transition-colors duration-150 ease-out hover:bg-white/[0.03]"
                 >
                   <button
                     type="button"
                     onClick={() => openTask(task.id)}
-                    className={`min-w-0 flex-1 truncate text-left text-sm transition hover:text-white ${
+                    className={`min-w-0 flex-1 truncate text-left text-[14px] transition-colors duration-150 ease-out hover:text-white ${
                       task.judul === 'Done'
-                        ? 'text-[#7f7f7f] line-through'
+                        ? 'text-[#787878] line-through'
                         : 'text-[#e6e6e6]'
                     }`}
                   >
                     {task.title}
                   </button>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-3">
                     {task.project_title && (
-                      <span className="hidden max-w-[140px] truncate rounded bg-[#2a2a2a] px-2 py-0.5 text-[11px] text-[#9b9b9b] sm:inline-block">
+                      <span className="hidden max-w-[160px] truncate text-[13px] text-[#787878] sm:inline-block">
                         {task.project_title}
                       </span>
                     )}
@@ -284,7 +289,7 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
             )}
           </div>
 
-          <div className="border-t border-[#2e2e2e] px-4 py-2">
+          <div className="border-t border-white/[0.06] pt-2.5">
             {addingTask ? (
               <form
                 onSubmit={(e) => {
@@ -305,11 +310,11 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
                     }
                   }}
                   placeholder="Task name (sets due = today)..."
-                  className="flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6e6e6e] focus:border-sky-500 focus:outline-none"
+                  className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="rounded bg-sky-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-sky-500"
+                  className="rounded-md bg-[#2383e2] px-3 py-1.5 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
                 >
                   Add
                 </button>
@@ -319,7 +324,7 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
                     setAddingTask(false);
                     setNewTaskTitle('');
                   }}
-                  className="rounded px-2 py-1 text-xs text-[#8a8a8a] hover:text-[#e6e6e6]"
+                  className="rounded-md px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
                 >
                   Cancel
                 </button>
@@ -328,7 +333,7 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
               <button
                 type="button"
                 onClick={() => setAddingTask(true)}
-                className="inline-flex items-center gap-1.5 text-xs text-[#8a8a8a] transition hover:text-[#e6e6e6]"
+                className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New
@@ -337,76 +342,75 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
           </div>
         </section>
 
-        {/* daily routine (clean empty reusable section) */}
-        <section className="flex flex-col rounded-lg border border-[#2e2e2e] bg-[#202020]">
-          <div className="flex items-center gap-2 border-b border-[#2e2e2e] px-4 py-3">
-            <Sparkles className="h-4 w-4 text-amber-400" />
-            <h2 className="text-sm font-semibold text-[#f3f3f3]">daily routine</h2>
+        {/* daily routine (calm minimal empty section) */}
+        <section className="flex flex-col">
+          <div className="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
+            <h2 className="text-[15px] font-semibold text-[#ececec]">daily routine</h2>
           </div>
-          <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-            <div className="rounded-full border border-[#2f2f2f] bg-[#252525] p-3 text-[#7f7f7f]">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <p className="mt-3 text-xs font-medium text-[#9b9b9b]">
-              Clean routine slot
+          <div className="py-6">
+            <p className="text-[13px] font-medium text-[#9b9b9b]">
+              Daily habits
             </p>
-            <p className="mt-1 text-[11px] text-[#6e6e6e]">
-              Ready for your reusable daily habits and checklists.
+            <p className="mt-1 text-[13px] text-[#787878]">
+              Quiet space ready for your recurring daily checklists.
             </p>
           </div>
         </section>
       </div>
 
       {/* active items (sprints) */}
-      <section className="rounded-lg border border-[#2e2e2e] bg-[#202020]">
-        <div className="flex items-center justify-between border-b border-[#2e2e2e] px-4 py-3">
-          <div className="flex items-center gap-2">
-            <Zap className="h-4 w-4 text-purple-400" />
-            <h2 className="text-sm font-semibold text-[#f3f3f3]">active items</h2>
-            <span className="rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[11px] text-[#9b9b9b]">
+      <section>
+        <div className="flex items-center justify-between border-b border-white/[0.07] pb-2.5">
+          <div className="flex items-center gap-2.5">
+            <Zap className="h-4 w-4 text-[#8f8f8f]" />
+            <h2 className="text-[15px] font-semibold text-[#ececec]">active items</h2>
+            <span className="text-[13px] tabular-nums text-[#787878]">
               sprints · {sortedSprints.length}
             </span>
           </div>
           <button
             type="button"
             onClick={() => navigate({ page: 'sprints' })}
-            className="text-xs text-[#8a8a8a] hover:text-[#e6e6e6]"
+            className="text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
           >
             View sprints →
           </button>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
+          <table className="w-full border-collapse text-left text-[13px]">
             <thead>
-              <tr className="border-b border-[#2e2e2e] text-[#8a8a8a]">
-                <th className="px-4 py-2.5 font-medium">Sprint name</th>
-                <th className="px-4 py-2.5 font-medium">Sprint status</th>
-                <th className="px-4 py-2.5 font-medium">Dates</th>
-                <th className="px-4 py-2.5 font-medium text-right">Total tasks</th>
-                <th className="px-4 py-2.5 font-medium w-48">Completed tasks</th>
+              <tr className="border-b border-white/[0.07] text-[#8f8f8f]">
+                <th className="py-2.5 pr-4 font-medium">Sprint name</th>
+                <th className="px-3 py-2.5 font-medium">Sprint status</th>
+                <th className="px-3 py-2.5 font-medium">Dates</th>
+                <th className="px-3 py-2.5 text-right font-medium">Total tasks</th>
+                <th className="w-48 py-2.5 pl-3 font-medium">Completed tasks</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#2a2a2a]">
+            <tbody className="divide-y divide-white/[0.06]">
               {sortedSprints.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-[#7f7f7f]">
+                  <td colSpan={5} className="py-6 text-[13px] text-[#787878]">
                     No sprints yet. Create your first sprint below.
                   </td>
                 </tr>
               ) : (
                 sortedSprints.map((sprint) => (
-                  <tr key={sprint.id} className="transition hover:bg-[#252525]">
-                    <td className="px-4 py-2.5">
+                  <tr
+                    key={sprint.id}
+                    className="transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                  >
+                    <td className="py-2.5 pr-4">
                       <button
                         type="button"
                         onClick={() => openSprint(sprint.id)}
-                        className="font-medium text-[#e6e6e6] hover:text-white hover:underline"
+                        className="font-medium text-[#ececec] transition-colors duration-150 ease-out hover:text-white hover:underline"
                       >
                         {sprint.title}
                       </button>
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-3 py-2.5">
                       <InlineSelect<SprintStatus>
                         value={sprint.sprint_status}
                         options={SPRINT_STATUSES}
@@ -418,13 +422,13 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
                         }}
                       />
                     </td>
-                    <td className="px-4 py-2.5 text-[#9b9b9b]">
+                    <td className="px-3 py-2.5 tabular-nums text-[#8f8f8f]">
                       {formatDateRange(sprint.start_date, sprint.end_date)}
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-[#cfcfcf]">
+                    <td className="px-3 py-2.5 text-right tabular-nums text-[#cfcfcf]">
                       {sprint.total_tasks}
                     </td>
-                    <td className="px-4 py-2.5">
+                    <td className="py-2.5 pl-3">
                       <CompletionBar
                         completion={sprint.completion}
                         completedCount={sprint.completed_tasks}
@@ -439,7 +443,7 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
           </table>
         </div>
 
-        <div className="border-t border-[#2e2e2e] px-4 py-2">
+        <div className="border-t border-white/[0.06] pt-2.5">
           {addingSprint ? (
             <form
               onSubmit={(e) => {
@@ -460,11 +464,11 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
                   }
                 }}
                 placeholder="Sprint name..."
-                className="flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6e6e6e] focus:border-purple-500 focus:outline-none"
+                className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
               />
               <button
                 type="submit"
-                className="rounded bg-purple-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-purple-500"
+                className="rounded-md bg-[#2383e2] px-3 py-1.5 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
               >
                 Add sprint
               </button>
@@ -474,7 +478,7 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
                   setAddingSprint(false);
                   setNewSprintTitle('');
                 }}
-                className="rounded px-2 py-1 text-xs text-[#8a8a8a] hover:text-[#e6e6e6]"
+                className="rounded-md px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
               >
                 Cancel
               </button>
@@ -483,7 +487,7 @@ export function DashboardPage({ onOpenEntity }: DashboardPageProps) {
             <button
               type="button"
               onClick={() => setAddingSprint(true)}
-              className="inline-flex items-center gap-1.5 text-xs text-[#8a8a8a] transition hover:text-[#e6e6e6]"
+              className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
             >
               <Plus className="h-3.5 w-3.5" />
               New sprint

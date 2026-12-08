@@ -78,35 +78,32 @@ export function Sidebar({ onOpenSearch, onOpenSettings }: SidebarProps) {
   ];
 
   return (
-    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-[#2b2b2b] bg-[#202020] select-none">
-      <div className="flex items-center justify-between px-3.5 py-3 border-b border-[#2a2a2a]">
+    <aside className="flex h-full w-60 shrink-0 flex-col border-r border-white/[0.07] bg-[#202020] select-none">
+      <div className="flex items-center px-3.5 py-3">
         <button
           type="button"
           onClick={() => navigate({ page: 'dashboard' })}
-          className="flex items-center gap-2 text-left"
+          className="flex w-full items-center gap-2 rounded-md px-2 py-1 text-left transition-colors duration-150 ease-out hover:bg-white/[0.04]"
         >
-          <span className="flex h-6 w-6 items-center justify-center rounded-md bg-gradient-to-br from-blue-500/80 to-emerald-500/80 text-xs font-bold text-white">
-            SB
-          </span>
-          <span className="text-sm font-semibold tracking-tight text-[#efefef]">
+          <span className="truncate text-[14px] font-semibold tracking-[-0.01em] text-[#ececec]">
             Second Brain
           </span>
         </button>
       </div>
 
-      <div className="p-2.5">
+      <div className="px-2.5 pb-2">
         <button
           type="button"
           onClick={onOpenSearch}
-          className="flex w-full items-center justify-between rounded-lg border border-[#303030] bg-[#191919] px-2.5 py-1.5 text-xs text-[#9b9b9b] transition hover:border-[#3e3e3e] hover:text-[#e6e6e6]"
+          className="flex w-full items-center justify-between rounded-md bg-[#262626] px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-[#2c2c2c] hover:text-[#ececec]"
         >
           <span className="inline-flex items-center gap-2">
-            <Search className="h-3.5 w-3.5" />
+            <Search className="h-3.5 w-3.5 text-[#8f8f8f]" />
             Search
           </span>
-          <kbd className="rounded bg-[#262626] px-1.5 py-0.5 font-mono text-[10px] text-[#888888]">
+          <span className="text-[13px] tabular-nums text-[#6f6f6f]">
             Ctrl+K
-          </kbd>
+          </span>
         </button>
       </div>
 
@@ -117,10 +114,10 @@ export function Sidebar({ onOpenSearch, onOpenSettings }: SidebarProps) {
           return (
             <div
               key={item.id}
-              className={`group flex items-center justify-between rounded-lg px-2 py-1.5 text-sm transition ${
+              className={`group flex items-center justify-between rounded-md px-2 py-1.5 text-[13px] transition-colors duration-150 ease-out ${
                 active
-                  ? 'bg-[#2f2f2f] text-white font-medium'
-                  : 'text-[#b5b5b5] hover:bg-[#282828] hover:text-[#ececec]'
+                  ? 'bg-white/[0.07] font-medium text-[#ececec]'
+                  : 'text-[#9b9b9b] hover:bg-white/[0.04] hover:text-[#ececec]'
               }`}
             >
               <button
@@ -128,13 +125,17 @@ export function Sidebar({ onOpenSearch, onOpenSettings }: SidebarProps) {
                 onClick={() => navigate({ page: item.id })}
                 className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
               >
-                <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-blue-400' : 'text-[#8c8c8c]'}`} />
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${
+                    active ? 'text-[#ececec]' : 'text-[#8f8f8f]'
+                  }`}
+                />
                 <span className="truncate">{item.label}</span>
               </button>
 
               <div className="flex items-center gap-1">
                 {item.count !== undefined && (
-                  <span className="rounded px-1.5 py-0.5 text-[11px] tabular-nums text-[#7e7e7e]">
+                  <span className="px-1 text-[13px] tabular-nums text-[#6f6f6f]">
                     {item.count}
                   </span>
                 )}
@@ -147,7 +148,7 @@ export function Sidebar({ onOpenSearch, onOpenSettings }: SidebarProps) {
                       void handleQuickCreate(item.quickKind!);
                     }}
                     title={`Quick create ${item.quickKind}`}
-                    className="rounded p-0.5 text-[#7f7f7f] opacity-0 transition hover:bg-[#3a3a3a] hover:text-white group-hover:opacity-100"
+                    className="rounded p-0.5 text-[#8f8f8f] opacity-0 transition-opacity duration-150 ease-out hover:bg-white/[0.08] hover:text-[#ececec] group-hover:opacity-100"
                     aria-label={`Quick create ${item.quickKind}`}
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -157,55 +158,15 @@ export function Sidebar({ onOpenSearch, onOpenSettings }: SidebarProps) {
             </div>
           );
         })}
-
-        <div className="mt-4 border-t border-[#2a2a2a] pt-3 px-1">
-          <div className="mb-1.5 px-1 text-[11px] font-medium uppercase tracking-wider text-[#727272]">
-            Quick Create
-          </div>
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              onClick={() => void handleQuickCreate('task')}
-              className="flex items-center gap-1 rounded-md border border-[#2f2f2f] bg-[#252525] px-2 py-1.5 text-xs text-[#cfcfcf] hover:bg-[#2f2f2f]"
-            >
-              <Plus className="h-3 w-3 text-blue-400" />
-              Task
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleQuickCreate('project')}
-              className="flex items-center gap-1 rounded-md border border-[#2f2f2f] bg-[#252525] px-2 py-1.5 text-xs text-[#cfcfcf] hover:bg-[#2f2f2f]"
-            >
-              <Plus className="h-3 w-3 text-emerald-400" />
-              Project
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleQuickCreate('note')}
-              className="flex items-center gap-1 rounded-md border border-[#2f2f2f] bg-[#252525] px-2 py-1.5 text-xs text-[#cfcfcf] hover:bg-[#2f2f2f]"
-            >
-              <Plus className="h-3 w-3 text-amber-400" />
-              Note
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleQuickCreate('sprint')}
-              className="flex items-center gap-1 rounded-md border border-[#2f2f2f] bg-[#252525] px-2 py-1.5 text-xs text-[#cfcfcf] hover:bg-[#2f2f2f]"
-            >
-              <Plus className="h-3 w-3 text-violet-400" />
-              Sprint
-            </button>
-          </div>
-        </div>
       </nav>
 
-      <div className="border-t border-[#2a2a2a] p-2.5">
+      <div className="border-t border-white/[0.07] p-2.5">
         <button
           type="button"
           onClick={onOpenSettings}
-          className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#a8a8a8] transition hover:bg-[#2a2a2a] hover:text-white"
+          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-[#9b9b9b] transition-colors duration-150 ease-out hover:bg-white/[0.04] hover:text-[#ececec]"
         >
-          <Settings className="h-4 w-4 text-[#8a8a8a]" />
+          <Settings className="h-4 w-4 text-[#8f8f8f]" />
           Settings & Backup
         </button>
       </div>

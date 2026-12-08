@@ -29,13 +29,13 @@ export function NoteDetailView({
 
   if (!note) {
     return (
-      <div className="p-6 text-sm text-[#8a8a8a]">
+      <div className="p-6 text-[13px] text-[#8f8f8f]">
         Note not found.{' '}
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="text-sky-400 hover:underline"
+            className="text-[#ececec] underline hover:text-white"
           >
             Go back
           </button>
@@ -73,13 +73,13 @@ export function NoteDetailView({
   };
 
   return (
-    <div className={compact ? 'space-y-5 p-4' : 'mx-auto max-w-4xl space-y-6 px-6 py-6'}>
+    <div className={compact ? 'space-y-6 px-5 py-4' : 'mx-auto max-w-4xl space-y-6 px-6 py-8'}>
       {!compact && (
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => (onClose ? onClose() : navigate({ page: 'notes' }))}
-            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs text-[#9b9b9b] transition hover:bg-[#252525] hover:text-white"
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-[#ececec]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Notes
@@ -89,16 +89,16 @@ export function NoteDetailView({
               <button
                 type="button"
                 onClick={() => onOpenFullPage(note.id)}
-                className="inline-flex items-center gap-1 rounded border border-[#2f2f2f] bg-[#252525] px-2.5 py-1 text-xs text-[#cfcfcf] hover:bg-[#2f2f2f]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-2.5 py-1 text-[13px] text-[#dcdcdc] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
               >
-                <Maximize2 className="h-3 w-3" />
+                <Maximize2 className="h-3.5 w-3.5" />
                 Full Page
               </button>
             )}
             <button
               type="button"
               onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1 rounded border border-red-500/20 bg-red-500/10 px-2.5 py-1 text-xs text-red-300 hover:bg-red-500/20"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-red-500/10 hover:text-red-300"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Delete
@@ -107,21 +107,19 @@ export function NoteDetailView({
         </div>
       )}
 
-      {/* Title + 5 minutes badge */}
+      {/* Flat Document Title & Quiet Updated Timestamp */}
       <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3 text-[13px] tabular-nums text-[#787878]">
+          <span>Updated {new Date(note.updated_at).toLocaleString()}</span>
           {note.over_5_minutes && (
             <span
               title="Created more than 5 minutes ago"
-              className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-300"
+              className="inline-flex items-center gap-1 text-[#8f8f8f]"
             >
-              <Clock className="h-3 w-3" />
+              <Clock className="h-3.5 w-3.5" />
               5 minutes
             </span>
           )}
-          <span className="text-[11px] text-[#7f7f7f]">
-            Updated {new Date(note.updated_at).toLocaleString()}
-          </span>
         </div>
 
         <input
@@ -135,15 +133,15 @@ export function NoteDetailView({
             }
           }}
           placeholder="Untitled note"
-          className="w-full bg-transparent text-2xl font-bold text-[#f5f5f5] placeholder-[#5a5a5a] focus:outline-none"
+          className="w-full bg-transparent text-[28px] font-semibold leading-tight tracking-tight text-[#ececec] placeholder-[#5a5a5a] focus:outline-none"
         />
       </div>
 
-      {/* Properties */}
-      <div className="space-y-3 rounded-lg border border-[#2e2e2e] bg-[#202020] p-4 text-xs">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="w-24 shrink-0 text-[#8a8a8a]">Tags</span>
-          <div className="flex-1">
+      {/* Borderless 2-Column Property Rows */}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-2 text-[13px] sm:grid-cols-2">
+        <div className="flex items-start gap-3 py-1">
+          <span className="w-24 shrink-0 pt-1 text-[#8f8f8f]">Tags</span>
+          <div className="min-w-0 flex-1">
             <TagSelector
               scope="note"
               value={note.tags}
@@ -156,22 +154,22 @@ export function NoteDetailView({
           </div>
         </div>
 
-        <div className="relative flex flex-wrap items-start gap-3">
-          <span className="w-24 shrink-0 pt-1 text-[#8a8a8a]">Projects</span>
-          <div className="flex flex-1 flex-wrap items-center gap-1.5">
+        <div className="relative flex items-start gap-3 py-1">
+          <span className="w-24 shrink-0 pt-1 text-[#8f8f8f]">Projects</span>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
             {note.project_ids.map((pid) => {
               const proj = projects.find((p) => p.id === pid);
               return (
                 <span
                   key={pid}
-                  className="inline-flex items-center gap-1 rounded border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-300"
+                  className="inline-flex items-center gap-1.5 rounded bg-white/[0.06] px-2 py-0.5 text-[13px] text-[#dcdcdc]"
                 >
-                  <FolderKanban className="h-3 w-3" />
+                  <FolderKanban className="h-3.5 w-3.5 text-[#8f8f8f]" />
                   {proj?.title ?? pid}
                   <button
                     type="button"
                     onClick={() => toggleProject(pid)}
-                    className="ml-0.5 rounded hover:text-white"
+                    className="rounded text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-white"
                     aria-label={`Unlink ${proj?.title ?? pid}`}
                   >
                     <X className="h-3 w-3" />
@@ -182,26 +180,26 @@ export function NoteDetailView({
             <button
               type="button"
               onClick={() => setProjectPickerOpen((v) => !v)}
-              className="rounded border border-[#343434] bg-[#252525] px-2 py-0.5 text-[11px] text-[#9b9b9b] hover:border-[#4a4a4a] hover:text-white"
+              className="rounded px-2 py-0.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-[#ececec]"
             >
               + Link project
             </button>
 
             {projectPickerOpen && (
-              <div className="absolute left-24 top-8 z-30 w-60 rounded-md border border-[#383838] bg-[#252525] p-1.5 shadow-xl">
-                <div className="mb-1 flex items-center justify-between px-2 py-1 text-[11px] font-medium text-[#8a8a8a]">
+              <div className="absolute left-24 top-8 z-30 w-60 rounded-md border border-white/[0.1] bg-[#252525] p-1.5 shadow-xl">
+                <div className="mb-1 flex items-center justify-between px-2 py-1 text-[13px] font-medium text-[#8f8f8f]">
                   <span>Select projects</span>
                   <button
                     type="button"
                     onClick={() => setProjectPickerOpen(false)}
-                    className="text-[#8a8a8a] hover:text-white"
+                    className="text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-white"
                   >
                     Done
                   </button>
                 </div>
                 <div className="max-h-48 space-y-0.5 overflow-y-auto">
                   {projects.length === 0 ? (
-                    <div className="px-2 py-2 text-[11px] text-[#7f7f7f]">
+                    <div className="px-2 py-2 text-[13px] text-[#787878]">
                       No projects available
                     </div>
                   ) : (
@@ -212,14 +210,14 @@ export function NoteDetailView({
                           key={p.id}
                           type="button"
                           onClick={() => toggleProject(p.id)}
-                          className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs transition ${
+                          className={`flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-[13px] transition-colors duration-150 ease-out ${
                             checked
-                              ? 'bg-sky-500/15 text-sky-200'
-                              : 'text-[#d4d4d4] hover:bg-[#2f2f2f]'
+                              ? 'bg-white/[0.08] text-[#ececec]'
+                              : 'text-[#cfcfcf] hover:bg-white/[0.05]'
                           }`}
                         >
                           <span className="truncate">{p.title}</span>
-                          {checked && <span className="text-[10px] text-sky-400">✓</span>}
+                          {checked && <span className="text-[13px] text-[#ececec]">✓</span>}
                         </button>
                       );
                     })
@@ -231,8 +229,8 @@ export function NoteDetailView({
         </div>
       </div>
 
-      {/* BlockNote Body */}
-      <div className="rounded-lg border border-[#2e2e2e] bg-[#202020] p-3">
+      {/* Thin Horizontal Hairline + Borderless BlockNote Canvas */}
+      <div className="border-t border-white/[0.07] pt-5">
         <MarkdownBlockEditor
           key={note.id}
           markdown={note.body}

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { nanoid } from 'nanoid';
 import {
   type CalendarQuery,
   type CalendarResponse,
@@ -49,7 +50,10 @@ import {
   ENTITY_FOLDERS,
   type EntityFrontmatter,
   generateEntityId,
+  normalizePath,
   resolveUniqueFilePath,
+  safeRenameSync,
+  safeUnlinkSync,
   serializeMarkdownEntity,
   sha256,
   slugify,
@@ -141,6 +145,68 @@ export class VaultEngine implements IVaultEngine {
     this.watcher?.recordSelfWrite(filePath, hash);
     atomicWriteFileSync(filePath, content);
     this.indexer.upsertFile(filePath, content, frontmatter.type);
+  }
+
+  /**
+   * Writes an updated entity file and renames it on disk if its title-derived filename changed.
+   */
+  private writeOrRenameEntityFile(
+    existingFilePath: string,
+    folder: string,
+    frontmatter: EntityFrontmatter,
+    body: string,
+  ): string {
+    const absExisting = path.resolve(existingFilePath);
+    const targetDir = path.join(this.vaultPath, folder);
+    const targetPath = path.resolve(
+      resolveUniqueFilePath(targetDir, frontmatter.title, '.md', absExisting),
+    );
+
+    if (targetPath === absExisting) {
+      this.writeEntityFile(absExisting, frontmatter, body);
+      return absExisting;
+    }
+
+    const content = serializeMarkdownEntity(frontmatter, body);
+    const hash = sha256(content);
+
+    if (normalizePath(targetPath) === normalizePath(absExisting)) {
+      // Case-only rename on case-insensitive filesystems (e.g. Windows NTFS)
+      // must pass through a temporary path so the directory entry casing updates.
+      if (fs.existsSync(absExisting)) {
+        const tempPath = `${absExisting}.${nanoid(8)}.tmp`;
+        this.watcher?.recordSelfDelete(absExisting);
+        this.watcher?.recordSelfWrite(targetPath, hash);
+        safeRenameSync(absExisting, tempPath);
+        try {
+          atomicWriteFileSync(targetPath, content);
+        } catch (error) {
+          if (!fs.existsSync(targetPath) && fs.existsSync(tempPath)) {
+            try {
+              safeRenameSync(tempPath, absExisting);
+            } catch {
+              // Best-effort restore of original file if rename failed.
+            }
+          }
+          throw error;
+        }
+        safeUnlinkSync(tempPath);
+      } else {
+        this.watcher?.recordSelfWrite(targetPath, hash);
+        atomicWriteFileSync(targetPath, content);
+      }
+      this.indexer.upsertFile(targetPath, content, frontmatter.type);
+      return targetPath;
+    }
+
+    this.watcher?.recordSelfWrite(targetPath, hash);
+    atomicWriteFileSync(targetPath, content);
+    if (fs.existsSync(absExisting)) {
+      this.watcher?.recordSelfDelete(absExisting);
+      safeUnlinkSync(absExisting);
+    }
+    this.indexer.upsertFile(targetPath, content, frontmatter.type);
+    return targetPath;
   }
 
   async init(): Promise<void> {
@@ -266,12 +332,17 @@ export class VaultEngine implements IVaultEngine {
     };
     const body = data.body !== undefined ? data.body : existing.body;
 
-    this.writeEntityFile(existing.file_path, frontmatter, body);
+    const filePath = this.writeOrRenameEntityFile(
+      existing.file_path,
+      ENTITY_FOLDERS.project,
+      frontmatter,
+      body,
+    );
     this.emitChange({
       event: 'upsert',
       entity_type: 'project',
       id,
-      file_path: existing.file_path,
+      file_path: filePath,
       source: 'internal',
       timestamp: updatedAt,
     });
@@ -396,12 +467,17 @@ export class VaultEngine implements IVaultEngine {
     };
     const body = data.body !== undefined ? data.body : existing.body;
 
-    this.writeEntityFile(existing.file_path, frontmatter, body);
+    const filePath = this.writeOrRenameEntityFile(
+      existing.file_path,
+      ENTITY_FOLDERS.task,
+      frontmatter,
+      body,
+    );
     this.emitChange({
       event: 'upsert',
       entity_type: 'task',
       id,
-      file_path: existing.file_path,
+      file_path: filePath,
       source: 'internal',
       timestamp: updatedAt,
     });
@@ -572,12 +648,17 @@ export class VaultEngine implements IVaultEngine {
     };
     const body = data.body !== undefined ? data.body : existing.body;
 
-    this.writeEntityFile(existing.file_path, frontmatter, body);
+    const filePath = this.writeOrRenameEntityFile(
+      existing.file_path,
+      ENTITY_FOLDERS.note,
+      frontmatter,
+      body,
+    );
     this.emitChange({
       event: 'upsert',
       entity_type: 'note',
       id,
-      file_path: existing.file_path,
+      file_path: filePath,
       source: 'internal',
       timestamp: updatedAt,
     });
@@ -664,12 +745,17 @@ export class VaultEngine implements IVaultEngine {
     };
     const body = data.body !== undefined ? data.body : existing.body;
 
-    this.writeEntityFile(existing.file_path, frontmatter, body);
+    const filePath = this.writeOrRenameEntityFile(
+      existing.file_path,
+      ENTITY_FOLDERS.sprint,
+      frontmatter,
+      body,
+    );
     this.emitChange({
       event: 'upsert',
       entity_type: 'sprint',
       id,
-      file_path: existing.file_path,
+      file_path: filePath,
       source: 'internal',
       timestamp: updatedAt,
     });
@@ -792,7 +878,18 @@ export class VaultEngine implements IVaultEngine {
     const parsedPath = path.parse(input.filename.trim());
     const safeExt = parsedPath.ext.replace(/[^a-zA-Z0-9.]/g, '').toLowerCase() || '.bin';
     const baseName = slugify(parsedPath.name, 'asset');
-    const targetPath = resolveUniqueFilePath(assetsDir, baseName, safeExt);
+    let targetPath = path.join(assetsDir, `${baseName}${safeExt}`);
+    if (fs.existsSync(targetPath)) {
+      let counter = 2;
+      while (true) {
+        const candidate = path.join(assetsDir, `${baseName}-${counter}${safeExt}`);
+        if (!fs.existsSync(candidate)) {
+          targetPath = candidate;
+          break;
+        }
+        counter += 1;
+      }
+    }
     const filename = path.basename(targetPath);
 
     atomicWriteFileSync(targetPath, input.data);

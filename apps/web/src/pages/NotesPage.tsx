@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Clock, FileText, FolderKanban, Plus, Tag } from 'lucide-react';
 import type { NoteWithStats } from '@second-brain/core';
 import type { NotesPageProps } from '../components/contracts';
-import { PageHeader, TagSelector } from '../components/InlinePickers';
+import { TagSelector } from '../components/InlinePickers';
 import { useVault } from '../context/VaultContext';
 import { NoteDetailView } from './NoteDetailView';
 
@@ -23,7 +23,7 @@ function QuickAddNoteBar({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 text-xs text-[#8a8a8a] transition hover:text-[#e6e6e6]"
+        className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
       >
         <Plus className="h-3.5 w-3.5" />
         New
@@ -55,11 +55,11 @@ function QuickAddNoteBar({
           }
         }}
         placeholder={placeholder}
-        className="flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6e6e6e] focus:border-amber-500 focus:outline-none"
+        className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
       />
       <button
         type="submit"
-        className="rounded bg-amber-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-500"
+        className="rounded-md bg-[#2383e2] px-3 py-1.5 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
       >
         Add
       </button>
@@ -69,7 +69,7 @@ function QuickAddNoteBar({
           setOpen(false);
           setTitle('');
         }}
-        className="rounded px-2 py-1 text-xs text-[#8a8a8a] hover:text-[#e6e6e6]"
+        className="rounded-md px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
       >
         Cancel
       </button>
@@ -94,7 +94,7 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex flex-wrap items-center gap-1 rounded px-1.5 py-0.5 text-left hover:bg-[#2f2f2f]"
+        className="flex flex-wrap items-center gap-1 rounded px-1.5 py-0.5 text-left text-[13px] transition-colors duration-150 ease-out hover:bg-white/[0.05]"
       >
         {note.project_ids.length === 0 ? (
           <span className="text-[#6e6e6e]">+ Project</span>
@@ -104,7 +104,7 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
             return (
               <span
                 key={pid}
-                className="inline-flex items-center gap-1 rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[11px] text-[#cfcfcf]"
+                className="inline-flex items-center rounded bg-white/[0.06] px-2 py-0.5 text-[13px] text-[#cfcfcf]"
               >
                 {p?.title ?? pid}
               </span>
@@ -114,20 +114,20 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1 w-56 rounded-md border border-[#3a3a3a] bg-[#252525] p-1.5 shadow-xl">
-          <div className="mb-1 flex items-center justify-between px-2 py-0.5 text-[11px] text-[#8a8a8a]">
+        <div className="absolute left-0 top-full z-30 mt-1 w-56 rounded-md border border-white/[0.1] bg-[#252525] p-1.5 shadow-xl">
+          <div className="mb-1 flex items-center justify-between px-2 py-0.5 text-[13px] text-[#8f8f8f]">
             <span>Projects</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="hover:text-white"
+              className="transition-colors duration-150 ease-out hover:text-white"
             >
               Close
             </button>
           </div>
           <div className="max-h-44 space-y-0.5 overflow-y-auto">
             {projects.length === 0 ? (
-              <div className="px-2 py-2 text-[11px] text-[#7f7f7f]">No projects</div>
+              <div className="px-2 py-2 text-[13px] text-[#787878]">No projects</div>
             ) : (
               projects.map((p) => {
                 const selected = note.project_ids.includes(p.id);
@@ -136,14 +136,14 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
                     key={p.id}
                     type="button"
                     onClick={() => toggleProject(p.id)}
-                    className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-xs ${
+                    className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[13px] transition-colors duration-150 ease-out ${
                       selected
-                        ? 'bg-sky-500/15 text-sky-200'
-                        : 'text-[#d4d4d4] hover:bg-[#2f2f2f]'
+                        ? 'bg-white/[0.08] text-[#ececec]'
+                        : 'text-[#cfcfcf] hover:bg-white/[0.05]'
                     }`}
                   >
                     <span className="truncate">{p.title}</span>
-                    {selected && <span className="text-[10px] text-sky-400">✓</span>}
+                    {selected && <span className="text-[13px] text-[#ececec]">✓</span>}
                   </button>
                 );
               })
@@ -169,39 +169,42 @@ function NotesTable({
   const { updateNote, openDrawer } = useVault();
 
   return (
-    <div className="rounded-lg border border-[#2e2e2e] bg-[#202020]">
+    <div>
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-xs">
+        <table className="w-full border-collapse text-left text-[13px]">
           <thead>
-            <tr className="border-b border-[#2e2e2e] text-[#8a8a8a]">
-              <th className="px-4 py-2.5 font-medium">Title</th>
-              <th className="px-4 py-2.5 font-medium">Tags</th>
-              <th className="px-4 py-2.5 font-medium">Projects</th>
-              <th className="px-4 py-2.5 font-medium">5m</th>
-              <th className="px-4 py-2.5 font-medium">Updated</th>
+            <tr className="border-b border-white/[0.07] text-[#8f8f8f]">
+              <th className="py-2.5 pr-4 font-medium">Title</th>
+              <th className="px-3 py-2.5 font-medium">Tags</th>
+              <th className="px-3 py-2.5 font-medium">Projects</th>
+              <th className="px-3 py-2.5 font-medium">5m</th>
+              <th className="py-2.5 pl-3 font-medium">Updated</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#2a2a2a]">
+          <tbody className="divide-y divide-white/[0.06]">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="px-4 py-6 text-center text-[#7f7f7f]">
+                <td colSpan={5} className="py-6 text-[13px] text-[#787878]">
                   {emptyText}
                 </td>
               </tr>
             ) : (
               items.map((note) => (
-                <tr key={note.id} className="transition hover:bg-[#252525]">
-                  <td className="px-4 py-2.5">
+                <tr
+                  key={note.id}
+                  className="transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                >
+                  <td className="py-2.5 pr-4">
                     <button
                       type="button"
                       onClick={() => openDrawer('note', note.id)}
-                      className="flex items-center gap-2 font-medium text-[#e6e6e6] hover:text-white hover:underline"
+                      className="flex items-center gap-2 font-medium text-[#ececec] transition-colors duration-150 ease-out hover:text-white hover:underline"
                     >
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-[#8f8f8f]" />
                       <span className="truncate">{note.title}</span>
                     </button>
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-3 py-2.5">
                     <TagSelector
                       scope="note"
                       value={note.tags}
@@ -212,20 +215,20 @@ function NotesTable({
                       }}
                     />
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-3 py-2.5">
                     <InlineNoteProjectsCell note={note} />
                   </td>
-                  <td className="px-4 py-2.5">
+                  <td className="px-3 py-2.5 tabular-nums">
                     {note.over_5_minutes ? (
-                      <span className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-300">
-                        <Clock className="h-2.5 w-2.5" />
+                      <span className="inline-flex items-center gap-1 text-[13px] text-[#8f8f8f]">
+                        <Clock className="h-3 w-3" />
                         5m+
                       </span>
                     ) : (
                       <span className="text-[#5a5a5a]">—</span>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-[#8a8a8a]">
+                  <td className="py-2.5 pl-3 tabular-nums text-[#8f8f8f]">
                     {new Date(note.updated_at).toLocaleString()}
                   </td>
                 </tr>
@@ -234,7 +237,7 @@ function NotesTable({
           </tbody>
         </table>
       </div>
-      <div className="border-t border-[#2e2e2e] px-4 py-2">
+      <div className="border-t border-white/[0.06] pt-2.5">
         <QuickAddNoteBar placeholder={quickAddPlaceholder} onAdd={onQuickAdd} />
       </div>
     </div>
@@ -282,33 +285,37 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-6 py-6">
-      <PageHeader
-        title="Notes"
-        subtitle={`${notes.length} notes in your Markdown vault`}
-        actions={
-          <button
-            type="button"
-            onClick={() => void handleHeaderCreate()}
-            className="inline-flex items-center gap-1.5 rounded-md bg-amber-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-amber-500"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Note
-          </button>
-        }
-      />
+    <div className="mx-auto max-w-6xl space-y-6 px-6 py-8">
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#ececec]">
+            Notes
+          </h1>
+          <p className="mt-1 text-[13px] tabular-nums text-[#8f8f8f]">
+            {notes.length} notes in your Markdown vault
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleHeaderCreate()}
+          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-3 py-1.5 text-[13px] font-medium text-[#ececec] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New Note
+        </button>
+      </header>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-[#2e2e2e]">
+      {/* Understated View Tabs */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-white/[0.07]">
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => setActiveTab(tab.id)}
-            className={`border-b-2 px-3 py-2 text-xs font-medium transition ${
+            className={`border-b-2 px-3 py-2 text-[13px] font-medium transition-colors duration-150 ease-out ${
               activeTab === tab.id
-                ? 'border-amber-400 text-white'
-                : 'border-transparent text-[#8a8a8a] hover:text-[#e6e6e6]'
+                ? 'border-[#ececec] text-[#ececec]'
+                : 'border-transparent text-[#8f8f8f] hover:text-[#d4d4d4]'
             }`}
           >
             {tab.label}
@@ -339,17 +346,17 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
       )}
 
       {activeTab === 'by-projects' && (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {projects.map((project) => {
             const projectNotes = sortedRecent.filter((n) =>
               n.project_ids.includes(project.id),
             );
             return (
               <section key={project.id} className="space-y-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#f3f3f3]">
-                  <FolderKanban className="h-4 w-4 text-sky-400" />
+                <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#ececec]">
+                  <FolderKanban className="h-4 w-4 text-[#8f8f8f]" />
                   <span>{project.title}</span>
-                  <span className="rounded bg-[#252525] px-1.5 py-0.5 text-[11px] font-normal text-[#8a8a8a]">
+                  <span className="text-[13px] font-normal tabular-nums text-[#787878]">
                     {projectNotes.length}
                   </span>
                 </div>
@@ -366,9 +373,9 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
           })}
 
           <section className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#9b9b9b]">
+            <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#9b9b9b]">
               <span>Unlinked Notes</span>
-              <span className="rounded bg-[#252525] px-1.5 py-0.5 text-[11px] font-normal text-[#8a8a8a]">
+              <span className="text-[13px] font-normal tabular-nums text-[#787878]">
                 {sortedRecent.filter((n) => n.project_ids.length === 0).length}
               </span>
             </div>
@@ -385,15 +392,15 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
       )}
 
       {activeTab === 'by-category' && (
-        <div className="space-y-6">
+        <div className="space-y-8">
           {categoryNames.map((cat) => {
             const catNotes = sortedRecent.filter((n) => n.tags.includes(cat));
             return (
               <section key={cat} className="space-y-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#f3f3f3]">
-                  <Tag className="h-4 w-4 text-amber-400" />
+                <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#ececec]">
+                  <Tag className="h-4 w-4 text-[#8f8f8f]" />
                   <span className="capitalize">{cat}</span>
-                  <span className="rounded bg-[#252525] px-1.5 py-0.5 text-[11px] font-normal text-[#8a8a8a]">
+                  <span className="text-[13px] font-normal tabular-nums text-[#787878]">
                     {catNotes.length}
                   </span>
                 </div>
@@ -410,9 +417,9 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
           })}
 
           <section className="space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#9b9b9b]">
+            <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#9b9b9b]">
               <span>Uncategorized</span>
-              <span className="rounded bg-[#252525] px-1.5 py-0.5 text-[11px] font-normal text-[#8a8a8a]">
+              <span className="text-[13px] font-normal tabular-nums text-[#787878]">
                 {sortedRecent.filter((n) => n.tags.length === 0).length}
               </span>
             </div>

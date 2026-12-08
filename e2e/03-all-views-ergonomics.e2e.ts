@@ -169,6 +169,67 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     // Capture Screenshot 4: Tasks Calendar + Side-Peek Drawer
     await saveNamedScreenshot(page, '04-tasks-calendar-drawer.png');
 
+    // Verify adjustable Left/Right Side-Peek Drawer resize & dock persistence
+    const initialDrawerBox = await drawer.boundingBox();
+    expect(initialDrawerBox).not.toBeNull();
+    expect(initialDrawerBox!.x).toBeGreaterThan(400);
+    const dockToggle = drawer.getByTestId('drawer-dock-toggle');
+    await expect(dockToggle).toHaveAttribute('aria-label', 'Dock left');
+
+    const resizeHandle = drawer.getByTestId('drawer-resize-handle');
+    const handleBox = await resizeHandle.boundingBox();
+    expect(handleBox).not.toBeNull();
+    const startHandleX = handleBox!.x + handleBox!.width / 2;
+    const startHandleY = handleBox!.y + handleBox!.height / 2;
+    await page.mouse.move(startHandleX, startHandleY);
+    await page.mouse.down();
+    await page.mouse.move(startHandleX - 140, startHandleY, { steps: 10 });
+    await page.mouse.up();
+
+    const resizedDrawerBox = await drawer.boundingBox();
+    expect(resizedDrawerBox).not.toBeNull();
+    expect(resizedDrawerBox!.width).toBeGreaterThan(initialDrawerBox!.width + 80);
+
+    const storedDrawerWidth = await page.evaluate(() =>
+      window.localStorage.getItem('sb_drawer_width'),
+    );
+    expect(storedDrawerWidth).not.toBeNull();
+    expect(Math.abs(resizedDrawerBox!.width - Number(storedDrawerWidth))).toBeLessThanOrEqual(1);
+
+    // Close and reopen drawer -> resized width persists
+    await drawer.getByRole('button', { name: 'Close drawer' }).click();
+    await expect(drawer).toHaveCount(0);
+    await calEvent.click();
+    await expect(drawer).toBeVisible();
+    const reopenedDrawerBox = await drawer.boundingBox();
+    expect(reopenedDrawerBox).not.toBeNull();
+    expect(Math.abs(reopenedDrawerBox!.width - Number(storedDrawerWidth))).toBeLessThanOrEqual(1);
+
+    // Toggle docking Right -> Left and verify x position + localStorage + persistence
+    await dockToggle.click();
+    await expect(dockToggle).toHaveAttribute('aria-label', 'Dock right');
+    expect(await page.evaluate(() => window.localStorage.getItem('sb_drawer_side'))).toBe('left');
+    const leftDrawerBox = await drawer.boundingBox();
+    expect(leftDrawerBox).not.toBeNull();
+    expect(leftDrawerBox!.x).toBeLessThanOrEqual(10);
+
+    await drawer.getByRole('button', { name: 'Close drawer' }).click();
+    await expect(drawer).toHaveCount(0);
+    await calEvent.click();
+    await expect(drawer).toBeVisible();
+    const leftReopenedBox = await drawer.boundingBox();
+    expect(leftReopenedBox).not.toBeNull();
+    expect(leftReopenedBox!.x).toBeLessThanOrEqual(10);
+    expect(Math.abs(leftReopenedBox!.width - Number(storedDrawerWidth))).toBeLessThanOrEqual(1);
+
+    // Toggle back to Right dock
+    await dockToggle.click();
+    await expect(dockToggle).toHaveAttribute('aria-label', 'Dock left');
+    expect(await page.evaluate(() => window.localStorage.getItem('sb_drawer_side'))).toBe('right');
+    const rightRestoredBox = await drawer.boundingBox();
+    expect(rightRestoredBox).not.toBeNull();
+    expect(rightRestoredBox!.x).toBeGreaterThan(400);
+
     // Test image upload inside Side-Peek Task BlockNote editor (/api/assets -> vault/assets/)
     const pngBase64 =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';

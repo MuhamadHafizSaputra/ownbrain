@@ -32,32 +32,32 @@ const CALLOUT_STYLES: Record<
   { border: string; bg: string; badge: string; label: string }
 > = {
   info: {
-    border: 'border-blue-500/40',
-    bg: 'bg-blue-500/[0.08]',
-    badge: 'text-blue-300',
+    border: 'border-white/[0.08]',
+    bg: 'bg-[#222222]',
+    badge: 'text-[#8ab8e8]',
     label: 'Info',
   },
   question: {
-    border: 'border-amber-500/40',
-    bg: 'bg-amber-500/[0.08]',
+    border: 'border-white/[0.08]',
+    bg: 'bg-[#222222]',
     badge: 'text-amber-300',
     label: 'Question',
   },
   note: {
-    border: 'border-slate-500/40',
-    bg: 'bg-slate-500/[0.08]',
-    badge: 'text-slate-300',
+    border: 'border-white/[0.08]',
+    bg: 'bg-[#222222]',
+    badge: 'text-[#b8b8b8]',
     label: 'Note',
   },
   tip: {
-    border: 'border-emerald-500/40',
-    bg: 'bg-emerald-500/[0.08]',
+    border: 'border-white/[0.08]',
+    bg: 'bg-[#222222]',
     badge: 'text-emerald-300',
     label: 'Tip',
   },
   warning: {
-    border: 'border-rose-500/40',
-    bg: 'bg-rose-500/[0.08]',
+    border: 'border-white/[0.08]',
+    bg: 'bg-[#222222]',
     badge: 'text-rose-300',
     label: 'Warning',
   },
@@ -116,7 +116,7 @@ const createCalloutBlockSpec = createReactBlockSpec(
       return (
         <div
           data-callout={calloutType}
-          className={`my-1 w-full rounded-lg border px-3.5 py-2.5 ${style.border} ${style.bg}`}
+          className={`my-1 w-full rounded-md border px-3.5 py-2.5 ${style.border} ${style.bg}`}
         >
           <div className="mb-1 flex items-center gap-2">
             <button
@@ -124,7 +124,7 @@ const createCalloutBlockSpec = createReactBlockSpec(
               contentEditable={false}
               onClick={cycleType}
               title="Click to switch callout type"
-              className={`inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-xs font-semibold uppercase tracking-wide transition hover:bg-white/5 ${style.badge}`}
+              className={`inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-[12px] font-medium transition-colors duration-150 hover:bg-white/[0.05] ${style.badge}`}
             >
               <CalloutIcon type={calloutType} />
               <span>{style.label}</span>
@@ -139,12 +139,12 @@ const createCalloutBlockSpec = createReactBlockSpec(
                 });
               }}
               placeholder="Callout title..."
-              className="w-full bg-transparent text-sm font-medium text-[#efefef] placeholder-[#787878] focus:outline-none"
+              className="w-full bg-transparent text-sm font-medium text-[#ececec] placeholder-[#6f6f6f] focus:outline-none"
             />
           </div>
           <div
             ref={props.contentRef}
-            className="min-h-[20px] pl-1 text-sm text-[#dfdfdf]"
+            className="min-h-[20px] pl-1 text-sm text-[#dcdcdc]"
           />
         </div>
       );
@@ -448,10 +448,10 @@ export function MarkdownBlockEditor({
       const defaults = getDefaultReactSlashMenuItems(editor);
       const calloutItem: DefaultReactSuggestionItem = {
         title: 'Callout',
-        subtext: 'Obsidian-compatible info / question box',
+        subtext: 'Obsidian-compatible info or question box',
         aliases: ['callout', 'info', 'question', 'note', 'alert'],
         group: 'Basic blocks',
-        icon: <Info className="h-4 w-4 text-blue-400" />,
+        icon: <Info className="h-4 w-4 text-[#8f8f8f]" />,
         onItemClick: () => {
           insertOrUpdateBlockForSlashMenu(editor, {
             type: 'callout',
@@ -465,7 +465,7 @@ export function MarkdownBlockEditor({
 
   return (
     <div
-      className="sb-editor-shell rounded-xl border border-[#2d2d2d] bg-[#1e1e1e] transition focus-within:border-[#3c3c3c]"
+      className="sb-editor-shell bg-transparent"
       style={{ minHeight }}
       onBlur={flushPendingSave}
     >
