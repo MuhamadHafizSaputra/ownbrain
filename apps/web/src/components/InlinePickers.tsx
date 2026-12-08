@@ -16,50 +16,50 @@ import type {
 } from './contracts';
 
 const STATUS_STYLE_MAP: Record<string, string> = {
-  Planning: 'bg-white/[0.07] text-[#b8b8b8]',
-  'To-do': 'bg-white/[0.07] text-[#b8b8b8]',
-  'In Progress': 'bg-[#2383e2]/15 text-[#7bb5f0]',
-  Done: 'bg-emerald-500/15 text-emerald-300',
-  Archived: 'bg-white/[0.04] text-[#7a7a7a]',
-  High: 'bg-rose-500/15 text-rose-300',
-  Medium: 'bg-amber-500/15 text-amber-300',
-  Low: 'bg-sky-500/15 text-sky-300',
-  Current: 'bg-emerald-500/15 text-emerald-300',
-  Next: 'bg-[#2383e2]/15 text-[#7bb5f0]',
-  Future: 'bg-violet-500/15 text-violet-300',
-  Past: 'bg-white/[0.06] text-[#9b9b9b]',
-  Last: 'bg-white/[0.04] text-[#7a7a7a]',
+  Planning: 'bg-dark-surface/55 text-light-surface',
+  'To-do': 'bg-dark-surface/55 text-light-surface',
+  'In Progress': 'bg-dark-tertiary text-dark-on-tertiary',
+  Done: 'bg-dark-secondary text-dark-on-secondary',
+  Archived: 'bg-light-surface/10 text-light-surface/65',
+  High: 'bg-dark-error-container text-dark-on-error-container',
+  Medium: 'bg-dark-surface/55 text-light-surface',
+  Low: 'bg-dark-surface/45 text-light-surface/85',
+  Current: 'bg-dark-secondary text-dark-on-secondary',
+  Next: 'bg-light-surface/15 text-light-surface',
+  Future: 'bg-dark-tertiary-container/35 text-dark-tertiary',
+  Past: 'bg-light-surface/10 text-light-surface/70',
+  Last: 'bg-light-surface/10 text-light-surface/60',
 };
 
 const TAG_PALETTE: Record<string, string> = {
-  blue: 'bg-[#2383e2]/15 text-[#7bb5f0]',
-  green: 'bg-emerald-500/15 text-emerald-300',
-  emerald: 'bg-emerald-500/15 text-emerald-300',
-  purple: 'bg-purple-500/15 text-purple-300',
-  violet: 'bg-violet-500/15 text-violet-300',
-  amber: 'bg-amber-500/15 text-amber-300',
-  yellow: 'bg-yellow-500/15 text-yellow-300',
-  orange: 'bg-orange-500/15 text-orange-300',
-  red: 'bg-rose-500/15 text-rose-300',
-  rose: 'bg-rose-500/15 text-rose-300',
-  pink: 'bg-pink-500/15 text-pink-300',
-  cyan: 'bg-cyan-500/15 text-cyan-300',
-  gray: 'bg-white/[0.07] text-[#b8b8b8]',
+  blue: 'bg-dark-tertiary text-dark-on-tertiary',
+  green: 'bg-dark-secondary text-dark-on-secondary',
+  emerald: 'bg-dark-secondary text-dark-on-secondary',
+  purple: 'bg-purple-400/20 text-purple-200',
+  violet: 'bg-violet-400/20 text-violet-200',
+  amber: 'bg-dark-primary/25 text-dark-primary',
+  yellow: 'bg-amber-400/20 text-amber-200',
+  orange: 'bg-dark-primary/25 text-dark-primary',
+  red: 'bg-dark-error-container text-dark-on-error-container',
+  rose: 'bg-dark-error-container text-dark-on-error-container',
+  pink: 'bg-pink-400/20 text-pink-200',
+  cyan: 'bg-dark-tertiary text-dark-on-tertiary',
+  gray: 'bg-light-surface/15 text-light-surface/90',
 };
 
 const FALLBACK_TAG_STYLES = [
-  'bg-indigo-500/15 text-indigo-300',
-  'bg-teal-500/15 text-teal-300',
-  'bg-amber-500/15 text-amber-300',
-  'bg-pink-500/15 text-pink-300',
-  'bg-sky-500/15 text-sky-300',
+  'bg-dark-tertiary text-dark-on-tertiary',
+  'bg-dark-secondary text-dark-on-secondary',
+  'bg-dark-primary/25 text-dark-primary',
+  'bg-light-surface/15 text-light-surface',
+  'bg-dark-secondary-container text-dark-secondary',
 ];
 
 export function getPillStyle(value: string | null | undefined): string {
   if (!value) {
-    return 'bg-white/[0.05] text-[#7a7a7a]';
+    return 'bg-dark-surface/45 text-light-surface/65';
   }
-  return STATUS_STYLE_MAP[value] ?? 'bg-white/[0.07] text-[#cccccc]';
+  return STATUS_STYLE_MAP[value] ?? 'bg-dark-surface/55 text-light-surface';
 }
 
 export function getTagStyle(name: string, colorHint?: string): string {
@@ -67,7 +67,7 @@ export function getTagStyle(name: string, colorHint?: string): string {
     return TAG_PALETTE[colorHint.toLowerCase()];
   }
   if (colorHint && colorHint.startsWith('#')) {
-    return 'bg-white/[0.08] text-[#ececec]';
+    return 'bg-light-surface/15 text-light-surface';
   }
   let hash = 0;
   for (let i = 0; i < name.length; i += 1) {
@@ -84,13 +84,13 @@ export function StatusBadge({
   className?: string;
 }) {
   if (!value) {
-    return <span className={`text-[13px] text-[#6f6f6f] ${className}`}>—</span>;
+    return <span className={`text-label-sm text-light-surface/60 ${className}`}>—</span>;
   }
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-[12px] font-medium leading-tight whitespace-nowrap ${getPillStyle(value)} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-body text-label-sm leading-tight whitespace-nowrap ${getPillStyle(value)} ${className}`}
     >
-      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-80" />
+      <span className="h-1.5 w-1.5 rounded-full bg-current opacity-85" />
       {value}
     </span>
   );
@@ -104,11 +104,11 @@ export function PriorityBadge({
   className?: string;
 }) {
   if (!value) {
-    return <span className={`text-[13px] text-[#6f6f6f] ${className}`}>—</span>;
+    return <span className={`text-label-sm text-light-surface/60 ${className}`}>—</span>;
   }
   return (
     <span
-      className={`inline-flex items-center rounded-md px-2 py-0.5 text-[12px] font-medium leading-tight whitespace-nowrap ${getPillStyle(value)} ${className}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-body text-label-sm leading-tight whitespace-nowrap ${getPillStyle(value)} ${className}`}
     >
       {value}
     </span>
@@ -128,7 +128,7 @@ export function TagPill({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] font-medium leading-tight whitespace-nowrap ${getTagStyle(name, color)} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-body text-label-sm leading-tight whitespace-nowrap ${getTagStyle(name, color)} ${className}`}
     >
       {name}
       {onRemove && (
@@ -138,7 +138,7 @@ export function TagPill({
             e.stopPropagation();
             onRemove();
           }}
-          className="rounded-sm opacity-70 transition-opacity duration-150 hover:opacity-100"
+          className="rounded-full opacity-75 transition-opacity duration-state-change hover:opacity-100"
           aria-label={`Remove ${name}`}
         >
           <X className="h-2.5 w-2.5" />
@@ -150,13 +150,13 @@ export function TagPill({
 
 export function PageHeader({ title, subtitle, actions }: PageHeaderProps) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-white/[0.07] pb-4">
-      <div>
-        <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-[#ececec]">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-light-surface/15 pb-4">
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h1 className="font-headline text-headline-lg font-bold text-light-surface">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-1 text-[13px] text-[#8f8f8f]">{subtitle}</p>
+          <p className="font-body text-label-sm tabular-nums text-light-surface/75">{subtitle}</p>
         )}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -180,10 +180,10 @@ export function CompletionBar({
   if (completion === null || completion === undefined) {
     return (
       <div className={`flex items-center gap-2 ${className}`}>
-        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.08]">
-          <div className="h-full w-0 rounded-full bg-emerald-500" />
+        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-light-surface/20">
+          <div className="h-full w-0 rounded-full bg-dark-secondary" />
         </div>
-        {showLabel && <span className="text-[12px] tabular-nums text-[#6f6f6f]">—</span>}
+        {showLabel && <span className="text-label-sm tabular-nums text-light-surface/60">—</span>}
       </div>
     );
   }
@@ -193,7 +193,7 @@ export function CompletionBar({
   return (
     <div className={`flex items-center gap-2 ${className}`}>
       <div
-        className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.08]"
+        className="h-1.5 w-16 overflow-hidden rounded-full bg-light-surface/20"
         title={
           totalCount !== undefined && completedCount !== undefined
             ? `${completedCount}/${totalCount} completed (${pct}%)`
@@ -201,12 +201,14 @@ export function CompletionBar({
         }
       >
         <div
-          className="h-full rounded-full bg-emerald-500 transition-[width] duration-150 ease-out"
+          className="h-full rounded-full bg-dark-secondary transition-[width] duration-state-change ease-state-change"
           style={{ width: `${pct}%` }}
         />
       </div>
       {showLabel && (
-        <span className="text-[12px] font-medium tabular-nums text-emerald-400">{pct}%</span>
+        <span className="font-body text-label-sm font-medium tabular-nums text-dark-secondary">
+          {pct}%
+        </span>
       )}
     </div>
   );
@@ -302,7 +304,7 @@ export function InlineSelect<T extends string>({
           e.stopPropagation();
           setOpen((prev) => !prev);
         }}
-        className={`group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[13px] transition-colors duration-150 ease-out hover:bg-white/[0.06] ${className}`}
+        className={`group inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 ${className}`}
       >
         {value ? (
           renderOption ? (
@@ -311,9 +313,9 @@ export function InlineSelect<T extends string>({
             <StatusBadge value={value} />
           )
         ) : (
-          <span className="text-[#6f6f6f] group-hover:text-[#9b9b9b]">{placeholder}</span>
+          <span className="text-light-surface/65 group-hover:text-light-surface">{placeholder}</span>
         )}
-        <ChevronDown className="h-3 w-3 text-[#666666] opacity-0 transition-opacity duration-150 group-hover:opacity-100" />
+        <ChevronDown className="h-3 w-3 text-light-surface/60 opacity-0 transition-opacity duration-state-change group-hover:opacity-100" />
       </button>
 
       {open &&
@@ -322,7 +324,7 @@ export function InlineSelect<T extends string>({
             ref={menuRef}
             onClick={(e) => e.stopPropagation()}
             style={{ top: coords.top, left: coords.left, minWidth: coords.minWidth }}
-            className="fixed z-[80] max-h-64 overflow-y-auto rounded-lg border border-white/[0.09] bg-[#242424] p-1 shadow-2xl"
+            className="fixed z-[80] max-h-64 overflow-y-auto rounded-xl border border-light-surface/25 bg-dark-surface/95 p-1 shadow-2xl backdrop-blur-xl"
           >
             {options.map((opt) => {
               const selected = opt === value;
@@ -334,12 +336,12 @@ export function InlineSelect<T extends string>({
                     onChange(opt);
                     setOpen(false);
                   }}
-                  className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors duration-150 hover:bg-white/[0.06] ${
-                    selected ? 'bg-white/[0.06]' : ''
+                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-label-lg transition-colors duration-state-change hover:bg-light-surface/10 ${
+                    selected ? 'bg-light-surface/15' : ''
                   }`}
                 >
                   <span>{renderOption ? renderOption(opt) : <StatusBadge value={opt} />}</span>
-                  {selected && <Check className="h-3.5 w-3.5 text-[#ececec]" />}
+                  {selected && <Check className="h-3.5 w-3.5 text-light-surface" />}
                 </button>
               );
             })}
@@ -350,7 +352,7 @@ export function InlineSelect<T extends string>({
                   onChange(null);
                   setOpen(false);
                 }}
-                className="mt-1 flex w-full items-center gap-2 border-t border-white/[0.07] px-2 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 hover:bg-white/[0.06] hover:text-[#ececec]"
+                className="mt-1 flex w-full items-center gap-2 border-t border-light-surface/15 px-2 py-1.5 text-label-lg text-light-surface/75 transition-colors duration-state-change hover:bg-light-surface/10 hover:text-light-surface"
               >
                 <X className="h-3 w-3" />
                 Clear
@@ -438,14 +440,14 @@ export function TagSelector({
           e.stopPropagation();
           setOpen((prev) => !prev);
         }}
-        className="inline-flex min-h-[26px] flex-wrap items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-[13px] transition-colors duration-150 ease-out hover:bg-white/[0.06]"
+        className="inline-flex min-h-[26px] flex-wrap items-center gap-1 rounded-md px-1.5 py-0.5 text-left text-label-lg transition-colors duration-state-change ease-state-change hover:bg-light-surface/10"
       >
         {selectedValues.length > 0 ? (
           selectedValues.map((tagName) => (
             <TagPill key={tagName} name={tagName} color={colorForName(tagName)} />
           ))
         ) : (
-          <span className="inline-flex items-center gap-1 text-[#6f6f6f]">
+          <span className="inline-flex items-center gap-1 text-light-surface/65 hover:text-light-surface">
             <TagIcon className="h-3 w-3" />
             Add tag
           </span>
@@ -458,7 +460,7 @@ export function TagSelector({
             ref={menuRef}
             onClick={(e) => e.stopPropagation()}
             style={{ top: coords.top, left: coords.left, minWidth: Math.max(220, coords.minWidth) }}
-            className="fixed z-[80] rounded-lg border border-white/[0.09] bg-[#242424] p-1.5 shadow-2xl"
+            className="fixed z-[80] rounded-xl border border-light-surface/25 bg-dark-surface/95 p-1.5 shadow-2xl backdrop-blur-xl"
           >
             <div className="max-h-52 space-y-0.5 overflow-y-auto">
               {options.map((opt) => {
@@ -468,18 +470,18 @@ export function TagSelector({
                     key={opt.name}
                     type="button"
                     onClick={() => toggleTag(opt.name)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-[13px] transition-colors duration-150 hover:bg-white/[0.06] ${
-                      active ? 'bg-white/[0.06]' : ''
+                    className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-label-lg transition-colors duration-state-change hover:bg-light-surface/10 ${
+                      active ? 'bg-light-surface/15' : ''
                     }`}
                   >
                     <TagPill name={opt.name} color={opt.color} />
-                    {active && <Check className="h-3.5 w-3.5 text-[#ececec]" />}
+                    {active && <Check className="h-3.5 w-3.5 text-light-surface" />}
                   </button>
                 );
               })}
             </div>
 
-            <div className="mt-1.5 border-t border-white/[0.07] pt-1.5">
+            <div className="mt-1.5 border-t border-light-surface/15 pt-1.5">
               <div className="flex items-center gap-1">
                 <input
                   type="text"
@@ -492,13 +494,13 @@ export function TagSelector({
                     }
                   }}
                   placeholder="+ Create new tag..."
-                  className="w-full rounded-md border border-white/[0.08] bg-[#191919] px-2 py-1 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
+                  className="w-full rounded-md border border-light-surface/20 bg-dark-surface/60 px-2 py-1 text-label-lg text-light-surface placeholder-light-surface/55 focus:border-light-surface/40 focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={!newTagName.trim() || creating}
                   onClick={() => void handleCreateTag()}
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-white/[0.08] bg-[#2b2b2b] px-2 text-[12px] font-medium text-[#ececec] transition-colors duration-150 hover:bg-[#353535] disabled:opacity-40"
+                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-light-surface/20 bg-dark-surface/60 px-2 text-label-sm font-medium text-light-surface transition-colors duration-state-change hover:bg-light-surface/15 disabled:opacity-40"
                 >
                   <Plus className="h-3 w-3" />
                   Add
@@ -563,7 +565,7 @@ export function InlineDatePicker({
               setEditing(false);
             }
           }}
-          className="rounded-md border border-white/[0.1] bg-[#202020] px-1.5 py-0.5 text-[13px] tabular-nums text-[#ececec] focus:border-white/25 focus:outline-none"
+          className="rounded-md border border-light-surface/25 bg-dark-surface/75 px-1.5 py-0.5 text-label-lg tabular-nums text-light-surface focus:border-light-surface/45 focus:outline-none"
         />
         {value && (
           <button
@@ -573,7 +575,7 @@ export function InlineDatePicker({
               onChange(null);
               setEditing(false);
             }}
-            className="rounded p-0.5 text-[#8f8f8f] transition-colors duration-150 hover:bg-white/[0.06] hover:text-[#ececec]"
+            className="rounded p-0.5 text-light-surface/70 transition-colors duration-state-change hover:bg-light-surface/15 hover:text-light-surface"
             aria-label="Clear date"
           >
             <X className="h-3 w-3" />
@@ -590,11 +592,11 @@ export function InlineDatePicker({
         e.stopPropagation();
         setEditing(true);
       }}
-      className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[13px] tabular-nums transition-colors duration-150 ease-out hover:bg-white/[0.06] ${
-        value ? 'text-[#d4d4d4]' : 'text-[#6f6f6f]'
+      className={`inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-label-sm tabular-nums transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 ${
+        value ? 'text-light-surface' : 'text-light-surface/65'
       } ${className}`}
     >
-      <Calendar className="h-3 w-3 opacity-70" />
+      <Calendar className="h-3 w-3 opacity-75" />
       <span>{value ? (includeTime ? value.replace('T', ' ').slice(0, 16) : value.slice(0, 10)) : placeholder}</span>
     </button>
   );

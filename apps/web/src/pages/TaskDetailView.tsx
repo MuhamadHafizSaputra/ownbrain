@@ -110,13 +110,13 @@ export function TaskDetailView({
 
   if (!task) {
     return (
-      <div className="p-6 text-[13px] text-[#8f8f8f]">
+      <div className="p-6 text-body-md text-light-surface/75">
         Task not found.{' '}
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="text-[#ececec] underline hover:text-white"
+            className="text-light-surface underline hover:text-dark-secondary"
           >
             Go back
           </button>
@@ -170,13 +170,13 @@ export function TaskDetailView({
   };
 
   return (
-    <div className={compact ? 'space-y-6 px-5 py-4' : 'mx-auto max-w-4xl space-y-6 px-6 py-8'}>
+    <div className={compact ? 'flex flex-col gap-5 p-6' : 'mx-auto max-w-4xl space-y-6 p-6 lg:p-10'}>
       {!compact && (
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => (onClose ? onClose() : navigate({ page: 'tasks' }))}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-[#ececec]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-light-surface/20 bg-dark-surface/40 px-3 py-1 text-label-lg text-light-surface/85 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Tasks
@@ -186,7 +186,7 @@ export function TaskDetailView({
               <button
                 type="button"
                 onClick={() => onOpenFullPage(task.id)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-2.5 py-1 text-[13px] text-[#dcdcdc] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-light-surface/20 bg-dark-surface/45 px-2.5 py-1 text-label-sm text-light-surface transition-colors duration-state-change ease-state-change hover:bg-dark-surface/65"
               >
                 <Maximize2 className="h-3.5 w-3.5" />
                 Full Page
@@ -195,7 +195,7 @@ export function TaskDetailView({
             <button
               type="button"
               onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-red-500/10 hover:text-red-300"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-label-sm text-dark-error transition-colors duration-state-change ease-state-change hover:bg-dark-error-container/40"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Delete
@@ -205,14 +205,14 @@ export function TaskDetailView({
       )}
 
       {/* Flat Document Title & Quiet Context */}
-      <div className="space-y-2">
+      <div className="flex flex-col gap-2">
         {(task.over_5_minutes || task.project_status || task.parent_task_id) && (
-          <div className="flex flex-wrap items-center gap-3 text-[13px] text-[#8f8f8f]">
+          <div className="flex flex-wrap items-center gap-3 text-label-sm text-light-surface/75">
             {task.parent_task_id && (
               <button
                 type="button"
                 onClick={() => handleOpenRelatedTask(task.parent_task_id!)}
-                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[#9b9b9b] transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-[#ececec]"
+                className="inline-flex items-center gap-1 rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-light-surface/85 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
               >
                 Parent: {task.parent_task_title ?? task.parent_task_id}
               </button>
@@ -220,7 +220,7 @@ export function TaskDetailView({
             {task.project_status && (
               <span
                 title="Live Project Rollup status"
-                className="inline-flex items-center gap-1.5 text-[#8f8f8f]"
+                className="inline-flex items-center gap-1.5 text-light-surface/75"
               >
                 <FolderKanban className="h-3.5 w-3.5" />
                 Project Rollup: {task.project_status}
@@ -229,7 +229,7 @@ export function TaskDetailView({
             {task.over_5_minutes && (
               <span
                 title="Created more than 5 minutes ago"
-                className="inline-flex items-center gap-1 tabular-nums text-[#8f8f8f]"
+                className="inline-flex items-center gap-1 tabular-nums text-light-surface/75"
               >
                 <Clock className="h-3.5 w-3.5" />
                 5 minutes
@@ -249,14 +249,14 @@ export function TaskDetailView({
             }
           }}
           placeholder="Task name"
-          className="w-full bg-transparent text-[28px] font-semibold leading-tight tracking-tight text-[#ececec] placeholder-[#5a5a5a] focus:outline-none"
+          className="w-full bg-transparent font-headline text-headline-lg font-bold text-light-surface placeholder:text-light-surface/40 focus:outline-none"
         />
       </div>
 
       {/* Borderless 2-Column Property Rows */}
-      <div className="grid grid-cols-1 gap-x-8 gap-y-2 text-[13px] sm:grid-cols-2">
-        <div className="flex items-center gap-3 py-1">
-          <span className="w-28 shrink-0 text-[#8f8f8f]">Judul</span>
+      <div className="grid grid-cols-1 gap-x-6 gap-y-2.5 text-label-sm sm:grid-cols-2">
+        <div className="flex items-center gap-2 py-0.5">
+          <span className="w-24 shrink-0 text-light-surface/70">Judul</span>
           <div className="min-w-0 flex-1">
             <InlineSelect<TaskJudul>
               value={task.judul}
@@ -268,8 +268,8 @@ export function TaskDetailView({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 py-1">
-          <span className="w-28 shrink-0 text-[#8f8f8f]">Priority</span>
+        <div className="flex items-center gap-2 py-0.5">
+          <span className="w-24 shrink-0 text-light-surface/70">Priority</span>
           <div className="min-w-0 flex-1">
             <InlineSelect<Priority>
               value={task.priority}
@@ -281,8 +281,8 @@ export function TaskDetailView({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 py-1">
-          <span className="w-28 shrink-0 text-[#8f8f8f]">Due</span>
+        <div className="flex items-center gap-2 py-0.5">
+          <span className="w-24 shrink-0 text-light-surface/70">Due</span>
           <div className="min-w-0 flex-1">
             <InlineDatePicker
               value={task.due}
@@ -293,8 +293,8 @@ export function TaskDetailView({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 py-1">
-          <span className="w-28 shrink-0 text-[#8f8f8f]">Due End</span>
+        <div className="flex items-center gap-2 py-0.5">
+          <span className="w-24 shrink-0 text-light-surface/70">Due End</span>
           <div className="min-w-0 flex-1">
             <InlineDatePicker
               value={task.due_end}
@@ -305,8 +305,8 @@ export function TaskDetailView({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 py-1">
-          <span className="w-28 shrink-0 text-[#8f8f8f]">Project</span>
+        <div className="flex items-center gap-2 py-0.5">
+          <span className="w-24 shrink-0 text-light-surface/70">Project</span>
           <select
             aria-label="Project"
             value={task.project_id ?? ''}
@@ -315,28 +315,32 @@ export function TaskDetailView({
                 project_id: e.target.value ? e.target.value : null,
               })
             }
-            className="min-w-0 flex-1 rounded px-1.5 py-1 text-[13px] text-[#e6e6e6] bg-transparent transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
+            className="min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-label-sm text-light-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 focus:bg-dark-surface-container focus:outline-none"
           >
-            <option value="" className="bg-[#202020]">
+            <option value="" className="bg-dark-surface-container text-light-surface">
               None
             </option>
             {projects.map((p) => (
-              <option key={p.id} value={p.id} className="bg-[#202020]">
+              <option
+                key={p.id}
+                value={p.id}
+                className="bg-dark-surface-container text-light-surface"
+              >
                 {p.title}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="flex items-center gap-3 py-1">
-          <span className="w-28 shrink-0 text-[#8f8f8f]">Project Rollup</span>
-          <span className="px-1.5 text-[13px] text-[#cfcfcf]">
+        <div className="flex items-center gap-2 py-0.5">
+          <span className="w-24 shrink-0 truncate text-light-surface/70">Project Rollup</span>
+          <span className="px-1.5 text-label-sm text-light-surface/85">
             {task.project_status ?? '—'}
           </span>
         </div>
 
-        <div className="flex items-center gap-3 py-1">
-          <span className="w-28 shrink-0 text-[#8f8f8f]">Sprint</span>
+        <div className="flex items-center gap-2 py-0.5">
+          <span className="w-24 shrink-0 text-light-surface/70">Sprint</span>
           <select
             aria-label="Sprint"
             value={task.sprint_id ?? ''}
@@ -345,21 +349,25 @@ export function TaskDetailView({
                 sprint_id: e.target.value ? e.target.value : null,
               })
             }
-            className="min-w-0 flex-1 rounded px-1.5 py-1 text-[13px] text-[#e6e6e6] bg-transparent transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
+            className="min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-label-sm text-light-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 focus:bg-dark-surface-container focus:outline-none"
           >
-            <option value="" className="bg-[#202020]">
+            <option value="" className="bg-dark-surface-container text-light-surface">
               None
             </option>
             {sprints.map((s) => (
-              <option key={s.id} value={s.id} className="bg-[#202020]">
+              <option
+                key={s.id}
+                value={s.id}
+                className="bg-dark-surface-container text-light-surface"
+              >
                 {s.title} ({s.sprint_status})
               </option>
             ))}
           </select>
         </div>
 
-        <div className="flex items-center gap-3 py-1">
-          <span className="w-28 shrink-0 text-[#8f8f8f]">Parent-task</span>
+        <div className="flex items-center gap-2 py-0.5">
+          <span className="w-24 shrink-0 text-light-surface/70">Parent-task</span>
           <select
             aria-label="Parent-task"
             value={task.parent_task_id ?? ''}
@@ -368,21 +376,25 @@ export function TaskDetailView({
                 parent_task_id: e.target.value ? e.target.value : null,
               })
             }
-            className="min-w-0 flex-1 rounded px-1.5 py-1 text-[13px] text-[#e6e6e6] bg-transparent transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
+            className="min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-label-sm text-light-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 focus:bg-dark-surface-container focus:outline-none"
           >
-            <option value="" className="bg-[#202020]">
+            <option value="" className="bg-dark-surface-container text-light-surface">
               None
             </option>
             {eligibleParentTasks.map((pt) => (
-              <option key={pt.id} value={pt.id} className="bg-[#202020]">
+              <option
+                key={pt.id}
+                value={pt.id}
+                className="bg-dark-surface-container text-light-surface"
+              >
                 {pt.title}
               </option>
             ))}
           </select>
         </div>
 
-        <div className="flex items-center gap-3 py-1 sm:col-span-2">
-          <span className="inline-flex w-28 shrink-0 items-center gap-1.5 text-[#8f8f8f]">
+        <div className="flex items-center gap-2 py-0.5 sm:col-span-2">
+          <span className="inline-flex w-24 shrink-0 items-center gap-1.5 text-light-surface/70">
             <Bell className="h-3.5 w-3.5" />
             Reminder
           </span>
@@ -397,7 +409,7 @@ export function TaskDetailView({
                   reminder_sent: false,
                 });
               }}
-              className="rounded bg-transparent px-1.5 py-1 text-[13px] tabular-nums text-[#e6e6e6] transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
+              className="rounded-md bg-transparent px-1.5 py-1 text-label-sm tabular-nums text-light-surface/90 transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 focus:bg-dark-surface-container focus:outline-none"
             />
             {task.reminder_at && (
               <button
@@ -405,22 +417,22 @@ export function TaskDetailView({
                 onClick={() =>
                   void updateTask(task.id, { reminder_at: null, reminder_sent: false })
                 }
-                className="rounded p-1 text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.06] hover:text-[#ececec]"
+                className="rounded-md p-1 text-light-surface/70 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
                 title="Clear reminder"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
             {task.reminder_sent && (
-              <span className="rounded bg-emerald-500/15 px-2 py-0.5 text-[13px] text-emerald-300">
+              <span className="rounded-full bg-dark-secondary px-2 py-0.5 text-label-sm font-medium text-dark-on-secondary">
                 Sent
               </span>
             )}
           </div>
         </div>
 
-        <div className="flex items-start gap-3 py-1 sm:col-span-2">
-          <span className="w-28 shrink-0 pt-1 text-[#8f8f8f]">Tags</span>
+        <div className="flex items-start gap-2 py-0.5 sm:col-span-2">
+          <span className="w-24 shrink-0 pt-1 text-light-surface/70">Tags</span>
           <div className="flex-1">
             <TagSelector
               scope="task"
@@ -435,8 +447,8 @@ export function TaskDetailView({
         </div>
       </div>
 
-      {/* Thin Horizontal Hairline + Borderless BlockNote Canvas */}
-      <div className="border-t border-white/[0.07] pt-5">
+      {/* Thin Horizontal Hairline + Botanical Glass BlockNote Canvas */}
+      <div className="border-t border-light-surface/15 pt-4">
         <MarkdownBlockEditor
           key={task.id}
           markdown={task.body}
@@ -450,13 +462,13 @@ export function TaskDetailView({
       </div>
 
       {/* Clean Hairline Sub-tasks Section */}
-      <section className="border-t border-white/[0.07] pt-5">
+      <section className="border-t border-light-surface/15 pt-4">
         <div className="flex items-center justify-between gap-3 pb-3">
           <div className="flex items-center gap-2">
-            <h3 className="text-[15px] font-semibold text-[#ececec]">
+            <h3 className="font-title text-title-md text-light-surface">
               Sub-tasks
             </h3>
-            <span className="text-[13px] tabular-nums text-[#787878]">
+            <span className="text-label-sm tabular-nums text-light-surface/70">
               {task.subtasks_done_count}/{task.subtasks_count}
             </span>
           </div>
@@ -465,7 +477,7 @@ export function TaskDetailView({
             <button
               type="button"
               onClick={() => setLinkingExisting((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.05] hover:text-[#ececec]"
+              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-label-sm text-light-surface/75 transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 hover:text-light-surface"
             >
               <Link2 className="h-3.5 w-3.5" />
               Link existing
@@ -473,7 +485,7 @@ export function TaskDetailView({
             <button
               type="button"
               onClick={() => setAddingSubtask(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-2.5 py-1 text-[13px] font-medium text-[#e6e6e6] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-light-surface/20 bg-dark-surface/50 px-2.5 py-1 text-label-sm text-light-surface transition-colors duration-state-change ease-state-change hover:bg-dark-surface/70"
             >
               <Plus className="h-3.5 w-3.5" />
               Add sub-task
@@ -482,7 +494,7 @@ export function TaskDetailView({
         </div>
 
         {linkingExisting && (
-          <div className="mb-2 flex items-center gap-2 border-b border-white/[0.06] pb-3 text-[13px]">
+          <div className="mb-2 flex items-center gap-2 border-b border-light-surface/15 pb-3 text-label-sm">
             <select
               aria-label="Select existing task to link as sub-task"
               defaultValue=""
@@ -493,11 +505,17 @@ export function TaskDetailView({
                   void linkSubtask(task.id, childId);
                 }
               }}
-              className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] focus:outline-none"
+              className="flex-1 rounded-md border border-light-surface/20 bg-dark-surface/60 px-2.5 py-1.5 text-label-sm text-light-surface focus:border-light-surface/40 focus:outline-none"
             >
-              <option value="">Choose an existing task to link...</option>
+              <option value="" className="bg-dark-surface-container text-light-surface">
+                Choose an existing task to link...
+              </option>
               {linkableSubtasks.map((cand) => (
-                <option key={cand.id} value={cand.id}>
+                <option
+                  key={cand.id}
+                  value={cand.id}
+                  className="bg-dark-surface-container text-light-surface"
+                >
                   {cand.title}
                 </option>
               ))}
@@ -505,25 +523,25 @@ export function TaskDetailView({
             <button
               type="button"
               onClick={() => setLinkingExisting(false)}
-              className="px-2 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
+              className="rounded-full px-2.5 py-1 text-label-sm text-light-surface/75 transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 hover:text-light-surface"
             >
               Cancel
             </button>
           </div>
         )}
 
-        <div className="divide-y divide-white/[0.06]">
+        <div className="divide-y divide-light-surface/15">
           {subtasks.length === 0 ? (
-            <div className="py-4 text-[13px] text-[#787878]">
+            <p className="py-2 text-label-sm text-light-surface/70">
               No sub-tasks linked yet.
-            </div>
+            </p>
           ) : (
             subtasks.map((sub) => {
               const isDone = sub.judul === 'Done' || sub.judul === 'Archived';
               return (
                 <div
                   key={sub.id}
-                  className="group flex items-center justify-between gap-3 px-1 py-2 text-[13px] transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                  className="group flex items-center justify-between gap-3 rounded-md px-1.5 py-2 text-body-md transition-colors duration-state-change ease-state-change hover:bg-light-surface/5"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <button
@@ -533,10 +551,10 @@ export function TaskDetailView({
                           judul: isDone ? 'To-do' : 'Done',
                         })
                       }
-                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors duration-150 ease-out ${
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors duration-state-change ease-state-change ${
                         isDone
-                          ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-300'
-                          : 'border-white/20 bg-transparent text-transparent hover:border-white/40'
+                          ? 'border-dark-secondary bg-dark-secondary text-dark-on-secondary'
+                          : 'border-light-surface/30 bg-transparent text-transparent hover:border-light-surface/60'
                       }`}
                       aria-label={`Toggle ${sub.title}`}
                     >
@@ -545,15 +563,15 @@ export function TaskDetailView({
                     <button
                       type="button"
                       onClick={() => handleOpenRelatedTask(sub.id)}
-                      className={`truncate text-left text-[14px] hover:underline ${
-                        isDone ? 'text-[#787878] line-through' : 'text-[#e6e6e6]'
+                      className={`truncate text-left text-body-md hover:underline ${
+                        isDone ? 'text-light-surface/60 line-through' : 'text-light-surface'
                       }`}
                     >
                       {sub.title}
                     </button>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="text-[13px] text-[#8f8f8f]">
+                    <span className="rounded-full bg-dark-surface/50 px-2 py-0.5 text-label-sm text-light-surface/80">
                       {sub.judul ?? 'Blank'}
                     </span>
                     <button
@@ -562,7 +580,7 @@ export function TaskDetailView({
                         void updateTask(sub.id, { parent_task_id: null })
                       }
                       title="Unlink sub-task"
-                      className="rounded p-1 text-[#787878] opacity-0 transition-opacity duration-150 ease-out hover:bg-white/[0.06] hover:text-[#ececec] group-hover:opacity-100"
+                      className="rounded p-1 text-light-surface/60 opacity-0 transition-opacity duration-state-change ease-state-change hover:bg-light-surface/10 hover:text-light-surface group-hover:opacity-100"
                     >
                       <Unlink className="h-3.5 w-3.5" />
                     </button>
@@ -579,7 +597,7 @@ export function TaskDetailView({
               e.preventDefault();
               void handleAddSubtask();
             }}
-            className="flex items-center gap-2 border-t border-white/[0.06] pt-3"
+            className="flex items-center gap-2 border-t border-light-surface/15 pt-3"
           >
             <input
               autoFocus
@@ -593,11 +611,11 @@ export function TaskDetailView({
                 }
               }}
               placeholder="Sub-task title..."
-              className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
+              className="flex-1 rounded-md border border-light-surface/20 bg-dark-surface/60 px-2.5 py-1.5 text-body-md text-light-surface placeholder:text-light-surface/50 focus:border-light-surface/40 focus:outline-none"
             />
             <button
               type="submit"
-              className="rounded-md bg-[#2383e2] px-3 py-1.5 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
+              className="rounded-full bg-light-surface px-3.5 py-1.5 text-label-lg font-medium text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface/90"
             >
               Add
             </button>
@@ -607,7 +625,7 @@ export function TaskDetailView({
                 setAddingSubtask(false);
                 setNewSubtaskTitle('');
               }}
-              className="rounded-md px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
+              className="rounded-full px-2.5 py-1.5 text-label-lg text-light-surface/75 transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 hover:text-light-surface"
             >
               Cancel
             </button>

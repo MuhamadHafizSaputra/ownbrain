@@ -23,10 +23,10 @@ function QuickAddNoteBar({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
+        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-label-lg text-light-surface/85 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
       >
         <Plus className="h-3.5 w-3.5" />
-        New
+        New note
       </button>
     );
   }
@@ -55,11 +55,11 @@ function QuickAddNoteBar({
           }
         }}
         placeholder={placeholder}
-        className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
+        className="flex-1 rounded-md border border-light-surface/20 bg-dark-surface/60 px-2.5 py-1.5 text-body-md text-light-surface placeholder:text-light-surface/50 focus:border-light-surface/40 focus:outline-none"
       />
       <button
         type="submit"
-        className="rounded-md bg-[#2383e2] px-3 py-1.5 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
+        className="rounded-full bg-light-surface px-3.5 py-1.5 text-label-lg font-medium text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface/90"
       >
         Add
       </button>
@@ -69,7 +69,7 @@ function QuickAddNoteBar({
           setOpen(false);
           setTitle('');
         }}
-        className="rounded-md px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
+        className="rounded-full px-2.5 py-1.5 text-label-lg text-light-surface/75 transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 hover:text-light-surface"
       >
         Cancel
       </button>
@@ -94,17 +94,17 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex flex-wrap items-center gap-1 rounded px-1.5 py-0.5 text-left text-[13px] transition-colors duration-150 ease-out hover:bg-white/[0.05]"
+        className="flex flex-wrap items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-label-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface/10"
       >
         {note.project_ids.length === 0 ? (
-          <span className="text-[#6e6e6e]">+ Project</span>
+          <span className="text-light-surface/55">+ Project</span>
         ) : (
           note.project_ids.map((pid) => {
             const p = projects.find((proj) => proj.id === pid);
             return (
               <span
                 key={pid}
-                className="inline-flex items-center rounded bg-white/[0.06] px-2 py-0.5 text-[13px] text-[#cfcfcf]"
+                className="inline-flex items-center rounded-md bg-dark-surface/50 px-2.5 py-0.5 text-label-sm text-light-surface"
               >
                 {p?.title ?? pid}
               </span>
@@ -114,20 +114,20 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1 w-56 rounded-md border border-white/[0.1] bg-[#252525] p-1.5 shadow-xl">
-          <div className="mb-1 flex items-center justify-between px-2 py-0.5 text-[13px] text-[#8f8f8f]">
+        <div className="absolute left-0 top-full z-30 mt-1 w-56 rounded-lg border border-light-surface/20 bg-dark-surface-container/95 p-1.5 shadow-2xl backdrop-blur-xl">
+          <div className="mb-1 flex items-center justify-between px-2 py-0.5 text-label-sm text-light-surface/70">
             <span>Projects</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="transition-colors duration-150 ease-out hover:text-white"
+              className="transition-colors duration-state-change ease-state-change hover:text-light-surface"
             >
               Close
             </button>
           </div>
           <div className="max-h-44 space-y-0.5 overflow-y-auto">
             {projects.length === 0 ? (
-              <div className="px-2 py-2 text-[13px] text-[#787878]">No projects</div>
+              <div className="px-2 py-2 text-label-sm text-light-surface/60">No projects</div>
             ) : (
               projects.map((p) => {
                 const selected = note.project_ids.includes(p.id);
@@ -136,14 +136,14 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
                     key={p.id}
                     type="button"
                     onClick={() => toggleProject(p.id)}
-                    className={`flex w-full items-center justify-between rounded px-2 py-1 text-left text-[13px] transition-colors duration-150 ease-out ${
+                    className={`flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-label-lg transition-colors duration-state-change ease-state-change ${
                       selected
-                        ? 'bg-white/[0.08] text-[#ececec]'
-                        : 'text-[#cfcfcf] hover:bg-white/[0.05]'
+                        ? 'bg-light-surface/15 text-light-surface'
+                        : 'text-light-surface/85 hover:bg-light-surface/10'
                     }`}
                   >
                     <span className="truncate">{p.title}</span>
-                    {selected && <span className="text-[13px] text-[#ececec]">✓</span>}
+                    {selected && <span className="text-label-sm text-dark-secondary">✓</span>}
                   </button>
                 );
               })
@@ -169,22 +169,22 @@ function NotesTable({
   const { updateNote, openDrawer } = useVault();
 
   return (
-    <div>
+    <div className="overflow-hidden rounded-lg border border-light-surface/20 bg-dark-surface/35 shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-[13px]">
+        <table className="w-full border-collapse text-left text-body-md">
           <thead>
-            <tr className="border-b border-white/[0.07] text-[#8f8f8f]">
-              <th className="py-2.5 pr-4 font-medium">Title</th>
-              <th className="px-3 py-2.5 font-medium">Tags</th>
-              <th className="px-3 py-2.5 font-medium">Projects</th>
-              <th className="px-3 py-2.5 font-medium">5m</th>
-              <th className="py-2.5 pl-3 font-medium">Updated</th>
+            <tr className="border-b border-light-surface/15 bg-dark-surface/40 text-light-surface/80">
+              <th scope="col" className="px-4 py-3 text-label-sm font-medium">Title</th>
+              <th scope="col" className="px-4 py-3 text-label-sm font-medium">Tags</th>
+              <th scope="col" className="px-4 py-3 text-label-sm font-medium">Projects</th>
+              <th scope="col" className="px-4 py-3 text-label-sm font-medium">5m</th>
+              <th scope="col" className="px-4 py-3 text-right text-label-sm font-medium">Updated</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/[0.06]">
+          <tbody className="divide-y divide-light-surface/15">
             {items.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-6 text-[13px] text-[#787878]">
+                <td colSpan={5} className="px-4 py-6 text-body-md text-light-surface/65">
                   {emptyText}
                 </td>
               </tr>
@@ -192,19 +192,19 @@ function NotesTable({
               items.map((note) => (
                 <tr
                   key={note.id}
-                  className="transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                  className="transition-colors duration-state-change ease-state-change hover:bg-dark-surface/45"
                 >
-                  <td className="py-2.5 pr-4">
+                  <td className="px-4 py-3.5">
                     <button
                       type="button"
                       onClick={() => openDrawer('note', note.id)}
-                      className="flex items-center gap-2 font-medium text-[#ececec] transition-colors duration-150 ease-out hover:text-white hover:underline"
+                      className="flex items-center gap-2.5 text-left text-body-md font-medium text-light-surface transition-colors duration-state-change ease-state-change hover:underline"
                     >
-                      <FileText className="h-3.5 w-3.5 shrink-0 text-[#8f8f8f]" />
+                      <FileText className="h-4 w-4 shrink-0 text-dark-secondary" />
                       <span className="truncate">{note.title}</span>
                     </button>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-4 py-3.5">
                     <TagSelector
                       scope="note"
                       value={note.tags}
@@ -215,20 +215,20 @@ function NotesTable({
                       }}
                     />
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-4 py-3.5">
                     <InlineNoteProjectsCell note={note} />
                   </td>
-                  <td className="px-3 py-2.5 tabular-nums">
+                  <td className="px-4 py-3.5 tabular-nums">
                     {note.over_5_minutes ? (
-                      <span className="inline-flex items-center gap-1 text-[13px] text-[#8f8f8f]">
-                        <Clock className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-dark-tertiary px-2.5 py-0.5 text-label-sm font-medium text-dark-on-tertiary">
+                        <Clock className="h-3.5 w-3.5" />
                         5m+
                       </span>
                     ) : (
-                      <span className="text-[#5a5a5a]">—</span>
+                      <span className="text-label-sm text-light-surface/60">—</span>
                     )}
                   </td>
-                  <td className="py-2.5 pl-3 tabular-nums text-[#8f8f8f]">
+                  <td className="px-4 py-3.5 text-right text-label-sm tabular-nums text-light-surface/80">
                     {new Date(note.updated_at).toLocaleString()}
                   </td>
                 </tr>
@@ -237,7 +237,7 @@ function NotesTable({
           </tbody>
         </table>
       </div>
-      <div className="border-t border-white/[0.06] pt-2.5">
+      <div className="border-t border-light-surface/15 bg-dark-surface/25 px-4 py-2.5">
         <QuickAddNoteBar placeholder={quickAddPlaceholder} onAdd={onQuickAdd} />
       </div>
     </div>
@@ -285,48 +285,57 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-6 py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#ececec]">
+    <div className="mx-auto max-w-6xl space-y-6 p-6 lg:p-10">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h1 className="font-headline text-headline-lg font-bold text-light-surface">
             Notes
           </h1>
-          <p className="mt-1 text-[13px] tabular-nums text-[#8f8f8f]">
+          <span className="font-body text-label-sm tabular-nums text-light-surface/75">
             {notes.length} notes in your Markdown vault
-          </p>
+          </span>
         </div>
         <button
           type="button"
           onClick={() => void handleHeaderCreate()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-3 py-1.5 text-[13px] font-medium text-[#ececec] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
+          className="inline-flex items-center gap-2 rounded-full bg-light-surface px-4 py-1.5 text-label-lg font-medium text-light-on-surface shadow-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface/90"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" />
           New Note
         </button>
       </header>
 
-      {/* Understated View Tabs */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-white/[0.07]">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`border-b-2 px-3 py-2 text-[13px] font-medium transition-colors duration-150 ease-out ${
-              activeTab === tab.id
-                ? 'border-[#ececec] text-[#ececec]'
-                : 'border-transparent text-[#8f8f8f] hover:text-[#d4d4d4]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Pill View Tabs */}
+      <div
+        role="tablist"
+        aria-label="Note views"
+        className="flex flex-wrap items-center gap-2 border-b border-light-surface/15 pb-3"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-label-lg font-medium transition-colors duration-state-change ease-state-change ${
+                isActive
+                  ? 'border border-light-surface/20 bg-dark-surface/50 text-light-surface shadow-sm'
+                  : 'text-light-surface/85 hover:bg-light-surface/15 hover:text-light-surface'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {activeTab === 'recent' && (
         <NotesTable
           items={sortedRecent}
-          emptyText="No notes yet. Click + New below to create one."
+          emptyText="No notes yet. Click + New note below to create one."
           quickAddPlaceholder="Note title..."
           onQuickAdd={async (title) => {
             await createNote({ title });
@@ -352,11 +361,13 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
               n.project_ids.includes(project.id),
             );
             return (
-              <section key={project.id} className="space-y-2">
-                <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#ececec]">
-                  <FolderKanban className="h-4 w-4 text-[#8f8f8f]" />
-                  <span>{project.title}</span>
-                  <span className="text-[13px] font-normal tabular-nums text-[#787878]">
+              <section key={project.id} className="space-y-3">
+                <div className="flex items-center gap-2.5 px-1">
+                  <FolderKanban className="h-4 w-4 text-dark-secondary" />
+                  <span className="font-title text-title-md text-light-surface">
+                    {project.title}
+                  </span>
+                  <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/75">
                     {projectNotes.length}
                   </span>
                 </div>
@@ -372,10 +383,12 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
             );
           })}
 
-          <section className="space-y-2">
-            <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#9b9b9b]">
-              <span>Unlinked Notes</span>
-              <span className="text-[13px] font-normal tabular-nums text-[#787878]">
+          <section className="space-y-3">
+            <div className="flex items-center gap-2.5 px-1">
+              <span className="font-title text-title-md text-light-surface/85">
+                Unlinked Notes
+              </span>
+              <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/75">
                 {sortedRecent.filter((n) => n.project_ids.length === 0).length}
               </span>
             </div>
@@ -396,11 +409,13 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
           {categoryNames.map((cat) => {
             const catNotes = sortedRecent.filter((n) => n.tags.includes(cat));
             return (
-              <section key={cat} className="space-y-2">
-                <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#ececec]">
-                  <Tag className="h-4 w-4 text-[#8f8f8f]" />
-                  <span className="capitalize">{cat}</span>
-                  <span className="text-[13px] font-normal tabular-nums text-[#787878]">
+              <section key={cat} className="space-y-3">
+                <div className="flex items-center gap-2.5 px-1">
+                  <Tag className="h-4 w-4 text-dark-tertiary" />
+                  <span className="font-title text-title-md capitalize text-light-surface">
+                    {cat}
+                  </span>
+                  <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/75">
                     {catNotes.length}
                   </span>
                 </div>
@@ -416,10 +431,12 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
             );
           })}
 
-          <section className="space-y-2">
-            <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#9b9b9b]">
-              <span>Uncategorized</span>
-              <span className="text-[13px] font-normal tabular-nums text-[#787878]">
+          <section className="space-y-3">
+            <div className="flex items-center gap-2.5 px-1">
+              <span className="font-title text-title-md text-light-surface/85">
+                Uncategorized
+              </span>
+              <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/75">
                 {sortedRecent.filter((n) => n.tags.length === 0).length}
               </span>
             </div>

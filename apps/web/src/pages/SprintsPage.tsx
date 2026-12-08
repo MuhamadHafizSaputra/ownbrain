@@ -33,10 +33,10 @@ const SPRINT_STATUS_ORDER: Record<SprintStatus, number> = {
 };
 
 const JUDUL_COLUMNS: Array<{ id: TaskJudul; title: string; accentColor: string }> = [
-  { id: 'To-do', title: 'To-do', accentColor: '#71717a' },
-  { id: 'In Progress', title: 'In Progress', accentColor: '#3b82f6' },
-  { id: 'Done', title: 'Done', accentColor: '#10b981' },
-  { id: 'Archived', title: 'Archived', accentColor: '#52525b' },
+  { id: 'To-do', title: 'To-do', accentColor: 'rgba(255, 248, 245, 0.6)' },
+  { id: 'In Progress', title: 'In Progress', accentColor: '#72D4EE' },
+  { id: 'Done', title: 'Done', accentColor: '#A0D2AE' },
+  { id: 'Archived', title: 'Archived', accentColor: '#A58B83' },
 ];
 
 function QuickAddRow({
@@ -56,7 +56,7 @@ function QuickAddRow({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
+        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-label-lg text-light-surface/85 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
       >
         <Plus className="h-3.5 w-3.5" />
         {buttonLabel}
@@ -88,11 +88,11 @@ function QuickAddRow({
           }
         }}
         placeholder={placeholder}
-        className="flex-1 rounded-md border border-white/[0.1] bg-[#232323] px-2.5 py-1.5 text-[13px] text-[#ececec] placeholder-[#6e6e6e] focus:border-white/25 focus:outline-none"
+        className="flex-1 rounded-md border border-light-surface/20 bg-dark-surface/60 px-2.5 py-1.5 text-body-md text-light-surface placeholder:text-light-surface/50 focus:border-light-surface/40 focus:outline-none"
       />
       <button
         type="submit"
-        className="rounded-md bg-[#2383e2] px-3 py-1.5 text-[13px] font-medium text-white transition-colors duration-150 ease-out hover:bg-[#1d72c8]"
+        className="rounded-full bg-light-surface px-3.5 py-1.5 text-label-lg font-medium text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface/90"
       >
         Add
       </button>
@@ -102,7 +102,7 @@ function QuickAddRow({
           setOpen(false);
           setTitle('');
         }}
-        className="rounded-md px-2.5 py-1.5 text-[13px] text-[#8f8f8f] transition-colors duration-150 ease-out hover:text-[#ececec]"
+        className="rounded-full px-2.5 py-1.5 text-label-lg text-light-surface/75 transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 hover:text-light-surface"
       >
         Cancel
       </button>
@@ -168,24 +168,40 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
     navigate({ page: 'sprints', sprintId: created.id });
   };
 
-  const renderTaskCard = (task: TaskWithStats) => (
-    <div
-      onClick={() => openDrawer('task', task.id)}
-      className="cursor-pointer space-y-1.5 rounded-md border border-white/[0.06] bg-[#222222] p-2.5 text-[13px] transition-colors duration-150 ease-out hover:bg-[#272727]"
-    >
-      <div className="font-medium text-[#ececec]">{task.title}</div>
-      {(task.judul || task.project_title || task.due || task.priority) && (
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#8f8f8f]">
-          {task.judul && <span>{task.judul}</span>}
-          {task.project_title && (
-            <span className="truncate text-[#9b9b9b]">{task.project_title}</span>
-          )}
-          {task.due && <span className="tabular-nums">{task.due.slice(0, 10)}</span>}
-          {task.priority && <span>{task.priority}</span>}
+  const renderTaskCard = (task: TaskWithStats) => {
+    const isDone = task.judul === 'Done';
+    return (
+      <div
+        onClick={() => openDrawer('task', task.id)}
+        className="cursor-pointer rounded-lg border border-light-surface/20 bg-dark-surface/45 p-3.5 shadow-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface/60"
+      >
+        <div
+          className={`text-body-md font-medium ${
+            isDone ? 'text-light-surface/75 line-through' : 'text-light-surface'
+          }`}
+        >
+          {task.title}
         </div>
-      )}
-    </div>
-  );
+        {(task.project_title || task.due || task.priority) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-label-sm text-light-surface/80">
+            {task.project_title && (
+              <span className="truncate">{task.project_title}</span>
+            )}
+            {task.due && <span className="tabular-nums">{task.due.slice(0, 10)}</span>}
+            {task.priority === 'High' ? (
+              <span className="rounded-full bg-dark-error-container px-2 py-0.5 text-label-sm text-dark-on-error-container">
+                {task.priority}
+              </span>
+            ) : task.priority ? (
+              <span className="rounded-full bg-dark-surface/60 px-2 py-0.5 text-label-sm text-light-surface/85">
+                {task.priority}
+              </span>
+            ) : null}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const renderSprintTaskTable = (
     items: TaskWithStats[],
@@ -194,26 +210,28 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
     placeholder: string,
     showSprintCol = false,
   ) => (
-    <div>
+    <div className="overflow-hidden rounded-lg border border-light-surface/20 bg-dark-surface/35 shadow-sm">
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-[13px]">
+        <table className="w-full border-collapse text-left text-body-md">
           <thead>
-            <tr className="border-b border-white/[0.07] text-[#8f8f8f]">
-              <th className="py-2.5 pr-4 font-medium">Task name</th>
-              <th className="px-3 py-2.5 font-medium">Judul</th>
-              <th className="px-3 py-2.5 font-medium">Priority</th>
-              <th className="px-3 py-2.5 font-medium">Due</th>
-              <th className="px-3 py-2.5 font-medium">Tags</th>
-              <th className="px-3 py-2.5 font-medium">Project</th>
-              {showSprintCol && <th className="py-2.5 pl-3 font-medium">Sprint</th>}
+            <tr className="border-b border-light-surface/15 bg-dark-surface/40 text-light-surface/80">
+              <th scope="col" className="px-4 py-3 text-label-sm font-medium">Task name</th>
+              <th scope="col" className="px-3 py-3 text-label-sm font-medium">Judul</th>
+              <th scope="col" className="px-3 py-3 text-label-sm font-medium">Priority</th>
+              <th scope="col" className="px-3 py-3 text-label-sm font-medium">Due</th>
+              <th scope="col" className="px-3 py-3 text-label-sm font-medium">Tags</th>
+              <th scope="col" className="px-3 py-3 text-label-sm font-medium">Project</th>
+              {showSprintCol && (
+                <th scope="col" className="px-4 py-3 text-label-sm font-medium">Sprint</th>
+              )}
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/[0.06]">
+          <tbody className="divide-y divide-light-surface/15">
             {items.length === 0 ? (
               <tr>
                 <td
                   colSpan={showSprintCol ? 7 : 6}
-                  className="py-6 text-[13px] text-[#787878]"
+                  className="px-4 py-6 text-body-md text-light-surface/65"
                 >
                   {emptyText}
                 </td>
@@ -222,22 +240,22 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
               items.map((task) => (
                 <tr
                   key={task.id}
-                  className="transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                  className="transition-colors duration-state-change ease-state-change hover:bg-dark-surface/45"
                 >
-                  <td className="py-2.5 pr-4">
+                  <td className="px-4 py-3">
                     <button
                       type="button"
                       onClick={() => openDrawer('task', task.id)}
-                      className={`text-left font-medium transition-colors duration-150 ease-out hover:text-white hover:underline ${
+                      className={`text-left text-body-md font-medium transition-colors duration-state-change ease-state-change hover:underline ${
                         task.judul === 'Done'
-                          ? 'text-[#787878] line-through'
-                          : 'text-[#ececec]'
+                          ? 'text-light-surface/60 line-through'
+                          : 'text-light-surface'
                       }`}
                     >
                       {task.title}
                     </button>
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-3">
                     <InlineSelect<TaskJudul>
                       value={task.judul}
                       options={TASK_JUDUL_VALUES}
@@ -245,7 +263,7 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                       onChange={(next) => void updateTask(task.id, { judul: next })}
                     />
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-3">
                     <InlineSelect<Priority>
                       value={task.priority}
                       options={PRIORITIES}
@@ -254,14 +272,14 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                       onChange={(next) => void updateTask(task.id, { priority: next })}
                     />
                   </td>
-                  <td className="px-3 py-2.5 tabular-nums">
+                  <td className="px-3 py-3 tabular-nums">
                     <InlineDatePicker
                       value={task.due}
                       placeholder="Set due"
                       onChange={(next) => void updateTask(task.id, { due: next })}
                     />
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-3">
                     <TagSelector
                       scope="task"
                       value={task.tags}
@@ -272,7 +290,7 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                       }}
                     />
                   </td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-3">
                     <select
                       aria-label={`Project for ${task.title}`}
                       value={task.project_id ?? ''}
@@ -281,20 +299,24 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                           project_id: e.target.value ? e.target.value : null,
                         })
                       }
-                      className="max-w-[140px] rounded bg-transparent px-1.5 py-1 text-[13px] text-[#cfcfcf] transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
+                      className="max-w-[140px] rounded-md bg-transparent px-1.5 py-1 text-label-lg text-light-surface/90 transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 focus:bg-dark-surface-container focus:outline-none"
                     >
-                      <option value="" className="bg-[#202020]">
+                      <option value="" className="bg-dark-surface-container text-light-surface">
                         —
                       </option>
                       {projects.map((p) => (
-                        <option key={p.id} value={p.id} className="bg-[#202020]">
+                        <option
+                          key={p.id}
+                          value={p.id}
+                          className="bg-dark-surface-container text-light-surface"
+                        >
                           {p.title}
                         </option>
                       ))}
                     </select>
                   </td>
                   {showSprintCol && (
-                    <td className="py-2.5 pl-3">
+                    <td className="px-4 py-3">
                       <select
                         aria-label={`Assign sprint for ${task.title}`}
                         value={task.sprint_id ?? ''}
@@ -303,13 +325,17 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                             sprint_id: e.target.value ? e.target.value : null,
                           })
                         }
-                        className="max-w-[160px] rounded bg-transparent px-1.5 py-1 text-[13px] text-[#e6e6e6] transition-colors duration-150 ease-out hover:bg-white/[0.05] focus:bg-[#232323] focus:outline-none"
+                        className="max-w-[160px] rounded-md bg-transparent px-1.5 py-1 text-label-lg text-light-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 focus:bg-dark-surface-container focus:outline-none"
                       >
-                        <option value="" className="bg-[#202020]">
+                        <option value="" className="bg-dark-surface-container text-light-surface">
                           Backlog (No Sprint)
                         </option>
                         {sortedSprints.map((s) => (
-                          <option key={s.id} value={s.id} className="bg-[#202020]">
+                          <option
+                            key={s.id}
+                            value={s.id}
+                            className="bg-dark-surface-container text-light-surface"
+                          >
                             {s.title} ({s.sprint_status})
                           </option>
                         ))}
@@ -322,7 +348,7 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
           </tbody>
         </table>
       </div>
-      <div className="border-t border-white/[0.06] pt-2.5">
+      <div className="border-t border-light-surface/15 bg-dark-surface/25 px-4 py-2.5">
         <QuickAddRow
           placeholder={placeholder}
           onAdd={async (title) => {
@@ -346,9 +372,14 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
     { id: 'backlog', label: `Backlog (${backlogTasks.length})` },
   ];
 
+  const hasArchivedInCurrent = currentSprintTasks.some((t) => t.judul === 'Archived');
+  const activeJudulColumns = hasArchivedInCurrent
+    ? JUDUL_COLUMNS
+    : JUDUL_COLUMNS.filter((col) => col.id !== 'Archived');
+
   const currentBoardColumns =
     currentGroupBy === 'judul'
-      ? JUDUL_COLUMNS.map((col) => ({
+      ? activeJudulColumns.map((col) => ({
           id: col.id,
           title: col.title,
           accentColor: col.accentColor,
@@ -359,70 +390,79 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
           ...projects.map((p) => ({
             id: p.id,
             title: p.title,
-            accentColor: '#71717a',
+            accentColor: '#A0D2AE',
             items: currentSprintTasks.filter((t) => t.project_id === p.id),
             emptyLabel: 'No tasks',
           })),
           {
             id: '__unassigned__',
             title: 'Unassigned',
-            accentColor: '#52525b',
+            accentColor: '#A58B83',
             items: currentSprintTasks.filter((t) => !t.project_id),
             emptyLabel: 'No unassigned tasks',
           },
         ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-6 py-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[#ececec]">
+    <div className="mx-auto max-w-7xl space-y-6 p-6 lg:p-10">
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-baseline gap-3">
+          <h1 className="font-headline text-headline-lg font-bold text-light-surface">
             Sprints
           </h1>
-          <p className="mt-1 text-[13px] tabular-nums text-[#8f8f8f]">
+          <span className="font-body text-label-sm tabular-nums text-light-surface/75">
             {sprints.length} sprints · {backlogTasks.length} backlog tasks
-          </p>
+          </span>
         </div>
         <button
           type="button"
           onClick={() => void handleHeaderCreateSprint()}
-          className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-3 py-1.5 text-[13px] font-medium text-[#ececec] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
+          className="inline-flex items-center gap-2 rounded-full bg-light-surface px-4 py-1.5 text-label-lg font-medium text-light-on-surface shadow-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface/90"
         >
-          <Plus className="h-3.5 w-3.5" />
+          <Plus className="h-4 w-4" />
           New Sprint
         </button>
       </header>
 
-      {/* Understated View Tabs */}
-      <div className="flex flex-wrap items-center gap-1 border-b border-white/[0.07]">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`border-b-2 px-3 py-2 text-[13px] font-medium tabular-nums transition-colors duration-150 ease-out ${
-              activeTab === tab.id
-                ? 'border-[#ececec] text-[#ececec]'
-                : 'border-transparent text-[#8f8f8f] hover:text-[#d4d4d4]'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Pill View Tabs */}
+      <div
+        role="tablist"
+        aria-label="Sprint views"
+        className="flex flex-wrap items-center gap-2 border-b border-light-surface/15 pb-3"
+      >
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-label-lg font-medium tabular-nums transition-colors duration-state-change ease-state-change ${
+                isActive
+                  ? 'border border-light-surface/20 bg-dark-surface/50 text-light-surface shadow-sm'
+                  : 'text-light-surface/85 hover:bg-light-surface/15 hover:text-light-surface'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Current Sprint Tab */}
       {activeTab === 'current' && (
         <div className="space-y-5">
           {!currentSprint ? (
-            <div className="flex flex-col items-start py-10">
-              <div className="flex items-center gap-2 text-[#8f8f8f]">
+            <div className="flex flex-col items-start rounded-lg border border-light-surface/20 bg-dark-surface/35 p-6 shadow-sm">
+              <div className="flex items-center gap-2 text-dark-secondary">
                 <Zap className="h-4 w-4" />
-                <p className="text-[14px] font-medium text-[#ececec]">
+                <p className="font-title text-title-md text-light-surface">
                   No current sprint active
                 </p>
               </div>
-              <p className="mt-1 text-[13px] text-[#787878]">
+              <p className="mt-1 text-body-md text-light-surface/75">
                 Create a new sprint or mark an existing sprint as Current in the All tab.
               </p>
               <button
@@ -430,33 +470,33 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                 onClick={() =>
                   void createSprint({ title: 'Sprint 1', sprint_status: 'Current' })
                 }
-                className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#252525] px-3 py-1.5 text-[13px] font-medium text-[#ececec] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-light-surface px-4 py-1.5 text-label-lg font-medium text-light-on-surface shadow-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface/90"
               >
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-4 w-4" />
                 Create Current Sprint
               </button>
             </div>
           ) : (
             <>
-              {/* Current Sprint summary strip */}
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.07] pb-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2.5">
-                    <Zap className="h-4 w-4 text-[#8f8f8f]" />
+              {/* Current Sprint Glass Summary Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-light-surface/20 bg-dark-surface/35 p-5 shadow-sm">
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Zap className="h-5 w-5 text-dark-secondary" />
                     <button
                       type="button"
                       onClick={() =>
                         navigate({ page: 'sprints', sprintId: currentSprint.id })
                       }
-                      className="text-[16px] font-semibold text-[#ececec] hover:underline"
+                      className="font-headline text-headline-md font-bold text-light-surface hover:underline"
                     >
                       {currentSprint.title}
                     </button>
-                    <span className="rounded bg-white/[0.06] px-2 py-0.5 text-[13px] text-[#cfcfcf]">
+                    <span className="rounded-full bg-dark-secondary px-2.5 py-0.5 text-label-sm font-medium text-dark-on-secondary">
                       {currentSprint.sprint_status}
                     </span>
                   </div>
-                  <div className="text-[13px] tabular-nums text-[#8f8f8f]">
+                  <div className="text-label-sm tabular-nums text-light-surface/75">
                     {currentSprint.start_date || currentSprint.end_date
                       ? `${currentSprint.start_date ?? '…'} → ${currentSprint.end_date ?? '…'}`
                       : 'No sprint dates set'}{' '}
@@ -464,7 +504,7 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-4">
                   <div className="w-44">
                     <CompletionBar
                       completion={currentSprint.completion}
@@ -474,15 +514,15 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                     />
                   </div>
 
-                  {/* Group by toggle */}
-                  <div className="flex items-center rounded-md border border-white/[0.08] bg-[#222222] p-0.5 text-[13px]">
+                  {/* Group by pill toggle */}
+                  <div className="inline-flex rounded-full border border-light-surface/20 bg-dark-surface/45 p-1 text-label-lg">
                     <button
                       type="button"
                       onClick={() => setCurrentGroupBy('judul')}
-                      className={`rounded px-2.5 py-1 transition-colors duration-150 ease-out ${
+                      className={`rounded-full px-3 py-1 font-medium transition-colors duration-state-change ease-state-change ${
                         currentGroupBy === 'judul'
-                          ? 'bg-[#2f2f2f] text-[#ececec]'
-                          : 'text-[#8f8f8f] hover:text-[#ececec]'
+                          ? 'bg-light-surface/15 text-light-surface shadow-sm'
+                          : 'text-light-surface/80 hover:text-light-surface'
                       }`}
                     >
                       By Judul
@@ -490,25 +530,25 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                     <button
                       type="button"
                       onClick={() => setCurrentGroupBy('project')}
-                      className={`rounded px-2.5 py-1 transition-colors duration-150 ease-out ${
+                      className={`rounded-full px-3 py-1 font-medium transition-colors duration-state-change ease-state-change ${
                         currentGroupBy === 'project'
-                          ? 'bg-[#2f2f2f] text-[#ececec]'
-                          : 'text-[#8f8f8f] hover:text-[#ececec]'
+                          ? 'bg-light-surface/15 text-light-surface shadow-sm'
+                          : 'text-light-surface/80 hover:text-light-surface'
                       }`}
                     >
                       By Project
                     </button>
                   </div>
 
-                  {/* Kanban / Table toggle */}
-                  <div className="flex items-center rounded-md border border-white/[0.08] bg-[#222222] p-0.5 text-[13px]">
+                  {/* Kanban / Table pill toggle */}
+                  <div className="inline-flex rounded-full border border-light-surface/20 bg-dark-surface/45 p-1 text-label-lg">
                     <button
                       type="button"
                       onClick={() => setCurrentViewMode('board')}
-                      className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 transition-colors duration-150 ease-out ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition-colors duration-state-change ease-state-change ${
                         currentViewMode === 'board'
-                          ? 'bg-[#2f2f2f] text-[#ececec]'
-                          : 'text-[#8f8f8f] hover:text-[#ececec]'
+                          ? 'bg-light-surface/15 text-light-surface shadow-sm'
+                          : 'text-light-surface/80 hover:text-light-surface'
                       }`}
                     >
                       <LayoutGrid className="h-3.5 w-3.5" />
@@ -517,10 +557,10 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                     <button
                       type="button"
                       onClick={() => setCurrentViewMode('table')}
-                      className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 transition-colors duration-150 ease-out ${
+                      className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium transition-colors duration-state-change ease-state-change ${
                         currentViewMode === 'table'
-                          ? 'bg-[#2f2f2f] text-[#ececec]'
-                          : 'text-[#8f8f8f] hover:text-[#ececec]'
+                          ? 'bg-light-surface/15 text-light-surface shadow-sm'
+                          : 'text-light-surface/80 hover:text-light-surface'
                       }`}
                     >
                       <Table2 className="h-3.5 w-3.5" />
@@ -568,10 +608,16 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                       (t) => (t.judul ?? 'To-do') === col.id,
                     );
                     return (
-                      <section key={col.id} className="space-y-2">
-                        <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#ececec]">
-                          <span>{col.title}</span>
-                          <span className="text-[13px] font-normal tabular-nums text-[#787878]">
+                      <section key={col.id} className="space-y-3">
+                        <div className="flex items-center gap-2.5 px-1">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: col.accentColor }}
+                          />
+                          <span className="font-title text-title-md text-light-surface">
+                            {col.title}
+                          </span>
+                          <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/80">
                             {groupItems.length}
                           </span>
                         </div>
@@ -592,11 +638,13 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                       (t) => t.project_id === p.id,
                     );
                     return (
-                      <section key={p.id} className="space-y-2">
-                        <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#ececec]">
-                          <FolderKanban className="h-4 w-4 text-[#8f8f8f]" />
-                          <span>{p.title}</span>
-                          <span className="text-[13px] font-normal tabular-nums text-[#787878]">
+                      <section key={p.id} className="space-y-3">
+                        <div className="flex items-center gap-2.5 px-1">
+                          <FolderKanban className="h-4 w-4 text-dark-secondary" />
+                          <span className="font-title text-title-md text-light-surface">
+                            {p.title}
+                          </span>
+                          <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/80">
                             {groupItems.length}
                           </span>
                         </div>
@@ -609,10 +657,12 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                       </section>
                     );
                   })}
-                  <section className="space-y-2">
-                    <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2 text-[15px] font-semibold text-[#9b9b9b]">
-                      <span>Unassigned Project</span>
-                      <span className="text-[13px] font-normal tabular-nums text-[#787878]">
+                  <section className="space-y-3">
+                    <div className="flex items-center gap-2.5 px-1">
+                      <span className="font-title text-title-md text-light-surface/85">
+                        Unassigned Project
+                      </span>
+                      <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/75">
                         {currentSprintTasks.filter((t) => !t.project_id).length}
                       </span>
                     </div>
@@ -630,25 +680,25 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
         </div>
       )}
 
-      {/* All Sprints Tab */}
+      {/* All Sprints Glass Table */}
       {activeTab === 'all' && (
-        <div>
+        <div className="overflow-hidden rounded-lg border border-light-surface/20 bg-dark-surface/35 shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-[13px]">
+            <table className="w-full border-collapse text-left text-body-md">
               <thead>
-                <tr className="border-b border-white/[0.07] text-[#8f8f8f]">
-                  <th className="py-2.5 pr-4 font-medium">Sprint name</th>
-                  <th className="px-3 py-2.5 font-medium">Sprint status</th>
-                  <th className="px-3 py-2.5 font-medium">Start Date</th>
-                  <th className="px-3 py-2.5 font-medium">End Date</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Total tasks</th>
-                  <th className="w-48 py-2.5 pl-3 font-medium">Completion</th>
+                <tr className="border-b border-light-surface/15 bg-dark-surface/40 text-light-surface/80">
+                  <th scope="col" className="px-4 py-3 text-label-sm font-medium">Sprint name</th>
+                  <th scope="col" className="px-3 py-3 text-label-sm font-medium">Sprint status</th>
+                  <th scope="col" className="px-3 py-3 text-label-sm font-medium">Start Date</th>
+                  <th scope="col" className="px-3 py-3 text-label-sm font-medium">End Date</th>
+                  <th scope="col" className="px-3 py-3 text-right text-label-sm font-medium">Total tasks</th>
+                  <th scope="col" className="w-48 px-4 py-3 text-label-sm font-medium">Completion</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/[0.06]">
+              <tbody className="divide-y divide-light-surface/15">
                 {sortedSprints.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-6 text-[13px] text-[#787878]">
+                    <td colSpan={6} className="px-4 py-6 text-body-md text-light-surface/65">
                       No sprints yet.
                     </td>
                   </tr>
@@ -656,20 +706,20 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                   sortedSprints.map((sprint) => (
                     <tr
                       key={sprint.id}
-                      className="transition-colors duration-150 ease-out hover:bg-white/[0.03]"
+                      className="transition-colors duration-state-change ease-state-change hover:bg-dark-surface/45"
                     >
-                      <td className="py-2.5 pr-4">
+                      <td className="px-4 py-3">
                         <button
                           type="button"
                           onClick={() =>
                             navigate({ page: 'sprints', sprintId: sprint.id })
                           }
-                          className="font-medium text-[#ececec] transition-colors duration-150 ease-out hover:text-white hover:underline"
+                          className="text-left text-body-md font-medium text-light-surface transition-colors duration-state-change ease-state-change hover:underline"
                         >
                           {sprint.title}
                         </button>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-3">
                         <InlineSelect<SprintStatus>
                           value={sprint.sprint_status}
                           options={SPRINT_STATUSES}
@@ -681,7 +731,7 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                           }}
                         />
                       </td>
-                      <td className="px-3 py-2.5 tabular-nums">
+                      <td className="px-3 py-3 tabular-nums">
                         <InlineDatePicker
                           value={sprint.start_date}
                           placeholder="Start"
@@ -690,7 +740,7 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                           }
                         />
                       </td>
-                      <td className="px-3 py-2.5 tabular-nums">
+                      <td className="px-3 py-3 tabular-nums">
                         <InlineDatePicker
                           value={sprint.end_date}
                           placeholder="End"
@@ -699,10 +749,10 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
                           }
                         />
                       </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums text-[#cfcfcf]">
+                      <td className="px-3 py-3 text-right text-label-lg tabular-nums text-light-surface/85">
                         {sprint.total_tasks}
                       </td>
-                      <td className="py-2.5 pl-3">
+                      <td className="px-4 py-3">
                         <CompletionBar
                           completion={sprint.completion}
                           completedCount={sprint.completed_tasks}
@@ -716,7 +766,7 @@ export function SprintsPage({ selectedSprintId }: SprintsPageProps) {
               </tbody>
             </table>
           </div>
-          <div className="border-t border-white/[0.06] pt-2.5">
+          <div className="border-t border-light-surface/15 bg-dark-surface/25 px-4 py-2.5">
             <QuickAddRow
               placeholder="New sprint name..."
               buttonLabel="New sprint"

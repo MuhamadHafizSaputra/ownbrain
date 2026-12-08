@@ -36,7 +36,7 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await expect(page.locator('span', { hasText: /^0%$/ }).first()).toBeVisible();
 
     // Open Test Project B and verify strict task isolation
-    await page.locator('aside nav').getByRole('button', { name: /^Projects/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
     await page.getByText('Test Project B', { exact: true }).first().click();
     await expect(page.getByPlaceholder('Project name...')).toHaveValue('Test Project B');
 
@@ -55,7 +55,7 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await expect(projBTodoCol.getByText('Beta Task 1')).toBeVisible();
 
     // Switch back to Test Project A and verify Beta Task 1 never leaks
-    await page.locator('aside nav').getByRole('button', { name: /^Projects/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
     await page.getByText('Test Project A', { exact: true }).first().click();
     await expect(projectTasksSection.getByText('Beta Task 1')).toHaveCount(0);
 
@@ -71,11 +71,11 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await expect(doneColumn.getByText('Alpha Task 1')).toBeVisible();
     await expect(page.locator('span', { hasText: /^50%$/ }).first()).toBeVisible();
 
-    // Capture Screenshot 3: Project Detail (BlockNote + Project tasks at 50% with Done + To-do cards)
+    // Capture Screenshot 3: Project Detail / Side-Peek (BlockNote + Project tasks at 50% with Done + To-do cards)
     await page.locator('main').evaluate((el) => {
       el.scrollTop = 0;
     });
-    await saveNamedScreenshot(page, '03-project-detail.png');
+    await saveNamedScreenshot(page, '03-project-side-peek.png');
 
     // D3b: Switch to Tasks table tab inside Project A and change Alpha Task 2 -> Done
     await projectTasksSection.getByRole('button', { name: 'Tasks', exact: true }).click();

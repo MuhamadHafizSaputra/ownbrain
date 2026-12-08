@@ -32,33 +32,33 @@ const CALLOUT_STYLES: Record<
   { border: string; bg: string; badge: string; label: string }
 > = {
   info: {
-    border: 'border-white/[0.08]',
-    bg: 'bg-[#222222]',
-    badge: 'text-[#8ab8e8]',
+    border: 'border-light-surface/20',
+    bg: 'bg-dark-surface/40',
+    badge: 'text-dark-tertiary',
     label: 'Info',
   },
   question: {
-    border: 'border-white/[0.08]',
-    bg: 'bg-[#222222]',
-    badge: 'text-amber-300',
+    border: 'border-light-surface/20',
+    bg: 'bg-dark-surface/40',
+    badge: 'text-dark-secondary',
     label: 'Question',
   },
   note: {
-    border: 'border-white/[0.08]',
-    bg: 'bg-[#222222]',
-    badge: 'text-[#b8b8b8]',
+    border: 'border-light-surface/20',
+    bg: 'bg-dark-surface/40',
+    badge: 'text-light-surface/85',
     label: 'Note',
   },
   tip: {
-    border: 'border-white/[0.08]',
-    bg: 'bg-[#222222]',
-    badge: 'text-emerald-300',
+    border: 'border-light-surface/20',
+    bg: 'bg-dark-surface/40',
+    badge: 'text-dark-primary',
     label: 'Tip',
   },
   warning: {
-    border: 'border-white/[0.08]',
-    bg: 'bg-[#222222]',
-    badge: 'text-rose-300',
+    border: 'border-dark-error/35',
+    bg: 'bg-dark-error-container/25',
+    badge: 'text-dark-error',
     label: 'Warning',
   },
 };
@@ -116,7 +116,7 @@ const createCalloutBlockSpec = createReactBlockSpec(
       return (
         <div
           data-callout={calloutType}
-          className={`my-1 w-full rounded-md border px-3.5 py-2.5 ${style.border} ${style.bg}`}
+          className={`my-1 w-full rounded-lg border px-4 py-3 ${style.border} ${style.bg}`}
         >
           <div className="mb-1 flex items-center gap-2">
             <button
@@ -124,7 +124,7 @@ const createCalloutBlockSpec = createReactBlockSpec(
               contentEditable={false}
               onClick={cycleType}
               title="Click to switch callout type"
-              className={`inline-flex items-center gap-1.5 rounded px-1 py-0.5 text-[12px] font-medium transition-colors duration-150 hover:bg-white/[0.05] ${style.badge}`}
+              className={`inline-flex items-center gap-1.5 rounded px-1 py-0.5 font-body text-label-sm font-medium transition-colors duration-state-change hover:bg-light-surface/10 ${style.badge}`}
             >
               <CalloutIcon type={calloutType} />
               <span>{style.label}</span>
@@ -139,12 +139,12 @@ const createCalloutBlockSpec = createReactBlockSpec(
                 });
               }}
               placeholder="Callout title..."
-              className="w-full bg-transparent text-sm font-medium text-[#ececec] placeholder-[#6f6f6f] focus:outline-none"
+              className="w-full bg-transparent font-body text-body-md font-medium text-light-surface placeholder-light-surface/55 focus:outline-none"
             />
           </div>
           <div
             ref={props.contentRef}
-            className="min-h-[20px] pl-1 text-sm text-[#dcdcdc]"
+            className="min-h-[20px] pl-1 font-body text-body-md text-light-surface/90"
           />
         </div>
       );

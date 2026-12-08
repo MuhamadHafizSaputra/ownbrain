@@ -8,10 +8,10 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: 'Second Brain' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Second Brain/ })).toBeVisible();
 
     // Create Test Project A via UI
-    await page.locator('aside nav').getByRole('button', { name: /^Projects/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
     await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 
     await page.getByRole('button', { name: 'New Project' }).click();
@@ -40,7 +40,7 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     // Edit inline properties: Status -> In Progress, Priority -> High, Tag -> Project
     const propRow = (label: string) =>
       page
-        .locator('div.rounded-lg.bg-\\[\\#252525\\]')
+        .locator('div.sb-flat-prop')
         .filter({ has: page.locator('span', { hasText: new RegExp(`^${label}$`) }) })
         .first();
 
@@ -77,7 +77,7 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     ]);
 
     // Navigate back to Projects and create Test Project B
-    await page.locator('aside nav').getByRole('button', { name: /^Projects/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
     await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 
     await page.getByRole('button', { name: 'New Project' }).click();
@@ -110,7 +110,7 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     await expect.poll(() => fs.existsSync(projectBPath)).toBe(false);
 
     // Navigate back to Projects board and reopen Project Beta Renamed so React state is settled, then rename back
-    await page.locator('aside nav').getByRole('button', { name: /^Projects/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
     await expect(page.getByText('Project Beta Renamed', { exact: true }).first()).toBeVisible();
     await page.getByText('Project Beta Renamed', { exact: true }).first().click();
     const titleInputBRenamed = page.getByPlaceholder('Project name...');

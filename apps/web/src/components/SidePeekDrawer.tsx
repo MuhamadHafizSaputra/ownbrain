@@ -183,17 +183,17 @@ export function SidePeekDrawer({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex bg-black/25 ${
+      className={`fixed inset-0 z-50 flex bg-dark-surface/40 backdrop-blur-[2px] ${
         side === 'right' ? 'justify-end' : 'justify-start'
       }`}
       onClick={onClose}
     >
       <aside
         style={{ width: `${width}px`, maxWidth: '85vw' }}
-        className={`relative flex h-full flex-col bg-[#191919] shadow-2xl ${
+        className={`relative flex h-full flex-col bg-dark-surface/95 shadow-2xl backdrop-blur-xl ${
           side === 'right'
-            ? 'border-l border-white/[0.07]'
-            : 'border-r border-white/[0.07]'
+            ? 'border-l border-light-surface/25'
+            : 'border-r border-light-surface/25'
         }`}
         onClick={(e) => e.stopPropagation()}
         aria-label="Side peek drawer"
@@ -211,37 +211,37 @@ export function SidePeekDrawer({
           }`}
         >
           <div
-            className={`mx-auto h-full w-px transition-colors duration-150 ${
+            className={`mx-auto h-full w-px transition-colors duration-state-change ${
               isDragging
-                ? 'bg-[#2383e2]'
-                : 'bg-transparent group-hover:bg-white/25'
+                ? 'bg-dark-tertiary'
+                : 'bg-transparent group-hover:bg-light-surface/35'
             }`}
           />
         </div>
 
-        <div className="flex items-center justify-between border-b border-white/[0.07] bg-[#191919] px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <span className="text-[13px] font-medium text-[#8f8f8f]">
+        <div className="flex items-center justify-between border-b border-light-surface/15 bg-dark-surface/60 px-5 py-3">
+          <div className="flex items-center gap-3">
+            <span className="font-body text-label-lg text-light-surface/75">
               {TYPE_LABELS[target.type]}
             </span>
             <button
               type="button"
               onClick={() => onOpenFullPage(target.type, target.id)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#262626] px-2.5 py-1 text-[13px] font-medium text-[#ececec] transition-colors duration-150 ease-out hover:bg-[#2f2f2f]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-light-surface/20 bg-dark-surface/45 px-2.5 py-1 font-body text-label-sm text-light-surface transition-colors duration-state-change ease-state-change hover:bg-dark-surface/65"
             >
-              <Maximize2 className="h-3.5 w-3.5 text-[#8f8f8f]" />
+              <Maximize2 className="h-3.5 w-3.5 text-light-surface/75" />
               Open Full Page
             </button>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               data-testid="drawer-dock-toggle"
               onClick={handleToggleSide}
               aria-label={side === 'right' ? 'Dock left' : 'Dock right'}
               title={side === 'right' ? 'Dock left' : 'Dock right'}
-              className="rounded-md p-1.5 text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-[#262626] hover:text-[#ececec]"
+              className="rounded-md p-1.5 text-light-surface/75 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
             >
               {side === 'right' ? (
                 <PanelLeft className="h-4 w-4" />
@@ -252,7 +252,7 @@ export function SidePeekDrawer({
             <button
               type="button"
               onClick={() => void handleDelete()}
-              className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-rose-300/90 transition-colors duration-150 ease-out hover:bg-rose-500/10"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-1 font-body text-label-sm text-dark-error transition-colors duration-state-change ease-state-change hover:bg-dark-error-container/40"
               title="Move to Trash"
             >
               <Trash2 className="h-3.5 w-3.5" />
@@ -261,7 +261,7 @@ export function SidePeekDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1.5 text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-[#262626] hover:text-[#ececec]"
+              className="rounded-md p-1.5 text-light-surface/75 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
               aria-label="Close drawer"
             >
               <X className="h-4 w-4" />

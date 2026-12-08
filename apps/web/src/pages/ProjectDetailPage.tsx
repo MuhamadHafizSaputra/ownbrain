@@ -32,10 +32,10 @@ import { MarkdownBlockEditor } from '../components/MarkdownBlockEditor';
 import type { ProjectDetailPageProps } from '../components/contracts';
 
 const JUDUL_ACCENT: Record<TaskJudul, string> = {
-  'To-do': '#8f8f8f',
-  'In Progress': '#2383e2',
-  Done: '#10b981',
-  Archived: '#6b6b6b',
+  'To-do': '#DEC0B7',
+  'In Progress': '#72D4EE',
+  Done: '#A0D2AE',
+  Archived: '#A58B83',
 };
 
 export function ProjectDetailPage({
@@ -81,13 +81,13 @@ export function ProjectDetailPage({
 
   if (!project) {
     return (
-      <div className="p-6 text-[13px] text-[#8f8f8f]">
+      <div className="p-6 font-body text-body-md text-light-surface/75">
         <p>Project not found.</p>
         {onBack && (
           <button
             type="button"
             onClick={onBack}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#2b2b2b] px-3 py-1.5 text-[13px] text-[#ececec] transition-colors duration-150 hover:bg-[#353535]"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-light-surface/20 bg-dark-surface/45 px-3.5 py-1.5 font-body text-label-lg text-light-surface transition-colors duration-state-change hover:bg-dark-surface/65"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Projects
@@ -155,31 +155,31 @@ export function ProjectDetailPage({
   };
 
   return (
-    <div className={compact ? 'space-y-6' : 'mx-auto max-w-5xl space-y-7'}>
+    <div className={compact ? 'flex flex-col gap-5' : 'mx-auto flex max-w-5xl flex-col gap-6'}>
       {!compact && (
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => (onBack ? onBack() : navigate({ page: 'projects' }))}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] font-medium text-[#8f8f8f] transition-colors duration-150 hover:bg-white/[0.04] hover:text-[#ececec]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-light-surface/20 bg-dark-surface/40 px-3 py-1 font-body text-label-lg text-light-surface/85 transition-colors duration-state-change hover:bg-light-surface/15 hover:text-light-surface"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             Projects
           </button>
 
           <button
             type="button"
             onClick={() => void handleDeleteProject()}
-            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-rose-300/90 transition-colors duration-150 hover:bg-rose-500/10"
+            className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-body text-label-lg text-dark-error transition-colors duration-state-change hover:bg-dark-error-container/40"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
             Delete to Trash
           </button>
         </div>
       )}
 
-      {/* Flat Notion Document Header & 2-Column Property List */}
-      <div className="space-y-5 border-b border-white/[0.07] pb-6">
+      {/* Botanical Glass Document Header & 2-Column Property Grid */}
+      <div className="flex flex-col gap-4 border-b border-light-surface/15 pb-5">
         <input
           type="text"
           value={effectiveTitle}
@@ -190,13 +190,15 @@ export function ProjectDetailPage({
               e.currentTarget.blur();
             }
           }}
-          className="w-full bg-transparent text-3xl font-bold tracking-[-0.02em] text-[#ececec] placeholder-[#5a5a5a] focus:outline-none"
+          className="w-full bg-transparent font-headline font-bold text-headline-lg text-light-surface placeholder-light-surface/40 focus:outline-none"
           placeholder="Project name..."
         />
 
-        <div className="grid grid-cols-1 gap-x-8 gap-y-1 sm:grid-cols-2">
-          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
-            <span className="text-[13px] text-[#8f8f8f]">Status</span>
+        <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+          <div className="sb-flat-prop flex items-center justify-between gap-2 rounded-lg border border-light-surface/15 bg-dark-surface/40 px-3 py-1.5">
+            <span className="w-20 shrink-0 font-body text-label-sm text-light-surface/70">
+              Status
+            </span>
             <InlineSelect<ProjectStatus>
               value={project.status}
               options={PROJECT_STATUSES}
@@ -208,8 +210,10 @@ export function ProjectDetailPage({
             />
           </div>
 
-          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
-            <span className="text-[13px] text-[#8f8f8f]">Priority</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-2 rounded-lg border border-light-surface/15 bg-dark-surface/40 px-3 py-1.5">
+            <span className="w-20 shrink-0 font-body text-label-sm text-light-surface/70">
+              Priority
+            </span>
             <InlineSelect<Priority>
               value={project.priority}
               options={PRIORITIES}
@@ -220,8 +224,10 @@ export function ProjectDetailPage({
             />
           </div>
 
-          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
-            <span className="text-[13px] text-[#8f8f8f]">Tag</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-2 rounded-lg border border-light-surface/15 bg-dark-surface/40 px-3 py-1.5">
+            <span className="w-20 shrink-0 font-body text-label-sm text-light-surface/70">
+              Tag
+            </span>
             <TagSelector
               scope="project"
               value={project.tags}
@@ -234,24 +240,30 @@ export function ProjectDetailPage({
             />
           </div>
 
-          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
-            <span className="text-[13px] text-[#8f8f8f]">Start Date</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-2 rounded-lg border border-light-surface/15 bg-dark-surface/40 px-3 py-1.5">
+            <span className="w-20 shrink-0 font-body text-label-sm text-light-surface/70">
+              Start Date
+            </span>
             <InlineDatePicker
               value={project.start_date}
               onChange={(next) => void updateProject(project.id, { start_date: next })}
             />
           </div>
 
-          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
-            <span className="text-[13px] text-[#8f8f8f]">End Date</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-2 rounded-lg border border-light-surface/15 bg-dark-surface/40 px-3 py-1.5">
+            <span className="w-20 shrink-0 font-body text-label-sm text-light-surface/70">
+              End Date
+            </span>
             <InlineDatePicker
               value={project.end_date}
               onChange={(next) => void updateProject(project.id, { end_date: next })}
             />
           </div>
 
-          <div className="sb-flat-prop flex items-center justify-between gap-3 rounded-lg bg-[#252525] px-2 py-1.5">
-            <span className="text-[13px] text-[#8f8f8f]">Completion</span>
+          <div className="sb-flat-prop flex items-center justify-between gap-2 rounded-lg border border-light-surface/15 bg-dark-surface/40 px-3 py-1.5">
+            <span className="w-20 shrink-0 font-body text-label-sm text-light-surface/70">
+              Completion
+            </span>
             <CompletionBar
               completion={project.completion}
               completedCount={project.completed_tasks}
@@ -261,7 +273,7 @@ export function ProjectDetailPage({
         </div>
       </div>
 
-      {/* Borderless BlockNote Document Canvas */}
+      {/* BlockNote Document Canvas (supports Info Callouts & Local Images) */}
       <MarkdownBlockEditor
         key={project.id}
         markdown={project.body}
@@ -271,39 +283,39 @@ export function ProjectDetailPage({
       />
 
       {/* Isolated Project Tasks */}
-      <section className="space-y-4 border-t border-white/[0.07] pt-6">
+      <section className="flex flex-col gap-3 border-t border-light-surface/15 pt-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <CheckSquare className="h-4 w-4 text-[#8f8f8f]" />
-            <h2 className="text-[15px] font-semibold text-[#ececec]">Project tasks</h2>
-            <span className="text-[13px] tabular-nums text-[#787878]">
+            <CheckSquare className="h-4 w-4 text-light-surface/80" aria-hidden="true" />
+            <h2 className="font-title text-title-md text-light-surface">Project tasks</h2>
+            <span className="font-body text-label-sm tabular-nums text-light-surface/70">
               {projectTasks.length}
             </span>
           </div>
 
-          <div className="flex items-center gap-1 rounded-md bg-white/[0.04] p-0.5">
+          <div className="inline-flex rounded-lg border border-light-surface/20 bg-dark-surface/35 p-0.5">
             <button
               type="button"
               onClick={() => setTaskTab('board')}
-              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-body text-label-sm transition-colors duration-state-change ${
                 taskTab === 'board'
-                  ? 'bg-white/[0.08] text-[#ececec]'
-                  : 'text-[#8f8f8f] hover:text-[#ececec]'
+                  ? 'bg-dark-surface/65 text-light-surface shadow-sm'
+                  : 'text-light-surface/75 hover:text-light-surface'
               }`}
             >
-              <Kanban className="h-3.5 w-3.5" />
+              <Kanban className="h-3.5 w-3.5" aria-hidden="true" />
               Board
             </button>
             <button
               type="button"
               onClick={() => setTaskTab('tasks')}
-              className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-body text-label-sm transition-colors duration-state-change ${
                 taskTab === 'tasks'
-                  ? 'bg-white/[0.08] text-[#ececec]'
-                  : 'text-[#8f8f8f] hover:text-[#ececec]'
+                  ? 'bg-dark-surface/65 text-light-surface shadow-sm'
+                  : 'text-light-surface/75 hover:text-light-surface'
               }`}
             >
-              <Table2 className="h-3.5 w-3.5" />
+              <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
               Tasks
             </button>
           </div>
@@ -322,19 +334,21 @@ export function ProjectDetailPage({
             renderCard={(task) => (
               <div
                 onClick={() => openDrawer('task', task.id)}
-                className="cursor-pointer rounded-md border border-white/[0.06] bg-[#222222] p-3 transition-colors duration-150 ease-out hover:bg-[#272727]"
+                className="cursor-pointer rounded-md border border-light-surface/20 bg-dark-surface/50 p-3 shadow-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface/65"
               >
-                <div className="text-sm font-medium text-[#ececec]">{task.title}</div>
+                <div className="font-body text-label-lg font-medium text-light-surface">
+                  {task.title}
+                </div>
                 {(task.priority || task.due || task.subtasks_count > 0) && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     {task.priority && <PriorityBadge value={task.priority} />}
                     {task.due && (
-                      <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[12px] tabular-nums text-[#8f8f8f]">
+                      <span className="rounded bg-dark-surface/60 px-1.5 py-0.5 font-body text-label-sm tabular-nums text-light-surface/80">
                         {task.due.slice(0, 10)}
                       </span>
                     )}
                     {task.subtasks_count > 0 && (
-                      <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[12px] tabular-nums text-[#8f8f8f]">
+                      <span className="rounded bg-dark-surface/60 px-1.5 py-0.5 font-body text-label-sm tabular-nums text-light-surface/80">
                         {task.subtasks_done_count}/{task.subtasks_count} sub
                       </span>
                     )}
@@ -344,30 +358,32 @@ export function ProjectDetailPage({
             )}
           />
         ) : (
-          <div>
+          <div className="overflow-hidden rounded-lg border border-light-surface/20 bg-dark-surface/35">
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[13px]">
-                <thead className="border-b border-white/[0.07] text-[#8f8f8f]">
+              <table className="w-full border-collapse text-left">
+                <thead className="border-b border-light-surface/15 bg-dark-surface/25 text-light-surface/80">
                   <tr>
-                    <th className="py-2 pr-3 font-medium">Task name</th>
-                    <th className="px-3 py-2 font-medium">Judul</th>
-                    <th className="px-3 py-2 font-medium">Due</th>
-                    <th className="px-3 py-2 font-medium">Priority</th>
-                    <th className="px-3 py-2 font-medium">Tags</th>
-                    <th className="px-3 py-2 font-medium">Sprint</th>
-                    <th className="px-3 py-2 font-medium">Sub-tasks</th>
+                    <th className="px-4 py-2.5 font-body text-label-sm">Task name</th>
+                    <th className="px-3 py-2.5 font-body text-label-sm">Judul</th>
+                    <th className="px-3 py-2.5 font-body text-label-sm">Due</th>
+                    <th className="px-3 py-2.5 font-body text-label-sm">Priority</th>
+                    <th className="px-3 py-2.5 font-body text-label-sm">Tags</th>
+                    <th className="px-3 py-2.5 font-body text-label-sm">Sprint</th>
+                    <th className="px-3 py-2.5 font-body text-label-sm">Sub-tasks</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.06]">
+                <tbody className="divide-y divide-light-surface/15">
                   {projectTasks.map((task) => {
                     const currentSprint = task.sprint_id ? sprintById.get(task.sprint_id) : null;
                     return (
                       <tr
                         key={task.id}
                         onClick={() => openDrawer('task', task.id)}
-                        className="cursor-pointer transition-colors duration-150 hover:bg-white/[0.03]"
+                        className="cursor-pointer transition-colors duration-state-change hover:bg-light-surface/10"
                       >
-                        <td className="py-2.5 pr-3 font-medium text-[#ececec]">{task.title}</td>
+                        <td className="px-4 py-2.5 font-body text-body-md font-medium text-light-surface">
+                          {task.title}
+                        </td>
                         <td className="px-3 py-2">
                           <InlineSelect<TaskJudul>
                             value={task.judul}
@@ -413,7 +429,9 @@ export function ProjectDetailPage({
                             allowNull
                             placeholder="No sprint"
                             renderOption={(opt) => (
-                              <span className="text-[13px] text-[#d4d4d4]">{opt}</span>
+                              <span className="font-body text-label-lg text-light-surface">
+                                {opt}
+                              </span>
                             )}
                             onChange={(nextTitle) =>
                               void updateTask(task.id, {
@@ -422,7 +440,7 @@ export function ProjectDetailPage({
                             }
                           />
                         </td>
-                        <td className="px-3 py-2 tabular-nums text-[#8f8f8f]">
+                        <td className="px-3 py-2 font-body text-label-sm tabular-nums text-light-surface/80">
                           {task.subtasks_count > 0
                             ? `${task.subtasks_done_count}/${task.subtasks_count}`
                             : '—'}
@@ -432,7 +450,10 @@ export function ProjectDetailPage({
                   })}
                   {projectTasks.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-4 text-[13px] text-[#6f6f6f]">
+                      <td
+                        colSpan={7}
+                        className="px-4 py-5 font-body text-body-md text-light-surface/65"
+                      >
                         No tasks linked to this project yet.
                       </td>
                     </tr>
@@ -441,8 +462,8 @@ export function ProjectDetailPage({
               </table>
             </div>
 
-            <div className="flex items-center gap-2 border-t border-white/[0.06] py-2">
-              <Plus className="h-3.5 w-3.5 text-[#787878]" />
+            <div className="flex items-center gap-2 border-t border-light-surface/15 px-4 py-2.5">
+              <Plus className="h-3.5 w-3.5 text-light-surface/70" />
               <input
                 type="text"
                 value={newTaskTitle}
@@ -454,13 +475,13 @@ export function ProjectDetailPage({
                   }
                 }}
                 placeholder="+ New task in this project..."
-                className="flex-1 bg-transparent text-[13px] text-[#ececec] placeholder-[#6f6f6f] focus:outline-none"
+                className="flex-1 bg-transparent font-body text-label-lg text-light-surface placeholder-light-surface/55 focus:outline-none"
               />
               <button
                 type="button"
                 disabled={!newTaskTitle.trim()}
                 onClick={() => void handleQuickCreateTask('To-do')}
-                className="rounded-md border border-white/[0.08] bg-[#2b2b2b] px-2.5 py-1 text-[12px] font-medium text-[#ececec] transition-colors duration-150 hover:bg-[#353535] disabled:opacity-40"
+                className="rounded-md border border-light-surface/20 bg-dark-surface/50 px-2.5 py-1 font-body text-label-sm text-light-surface transition-colors duration-state-change hover:bg-dark-surface/70 disabled:opacity-40"
               >
                 New task
               </button>
@@ -470,12 +491,12 @@ export function ProjectDetailPage({
       </section>
 
       {/* Linked Notes */}
-      <section className="space-y-4 border-t border-white/[0.07] pt-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      <section className="flex flex-col gap-3 border-t border-light-surface/15 pt-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-[#8f8f8f]" />
-            <h2 className="text-[15px] font-semibold text-[#ececec]">Linked notes</h2>
-            <span className="text-[13px] tabular-nums text-[#787878]">
+            <FileText className="h-4 w-4 text-light-surface/80" aria-hidden="true" />
+            <h2 className="font-title text-title-md text-light-surface">Linked notes</h2>
+            <span className="font-body text-label-sm tabular-nums text-light-surface/70">
               {linkedNotes.length}
             </span>
           </div>
@@ -492,34 +513,34 @@ export function ProjectDetailPage({
                 }
               }}
               placeholder="Note title..."
-              className="rounded-md border border-white/[0.08] bg-[#202020] px-2.5 py-1 text-[13px] text-[#ececec] placeholder-[#6f6f6f] focus:border-white/25 focus:outline-none"
+              className="w-36 rounded-md border border-light-surface/20 bg-dark-surface/45 px-2.5 py-1 font-body text-label-sm text-light-surface placeholder-light-surface/60 focus:border-light-surface/40 focus:outline-none sm:w-44"
             />
             <button
               type="button"
               onClick={() => void handleQuickCreateNote()}
-              className="inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-[#2b2b2b] px-2.5 py-1 text-[13px] font-medium text-[#ececec] transition-colors duration-150 hover:bg-[#353535]"
+              className="inline-flex items-center gap-1 rounded-md border border-light-surface/20 bg-dark-surface/50 px-2.5 py-1 font-body text-label-sm text-light-surface transition-colors duration-state-change hover:bg-dark-surface/70"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
               New note
             </button>
           </div>
         </div>
 
         {linkedNotes.length === 0 ? (
-          <p className="py-2 text-[13px] text-[#6f6f6f]">
+          <p className="font-body text-label-sm text-light-surface/70">
             No linked notes yet. Create one above to link it to this project.
           </p>
         ) : (
-          <div className="divide-y divide-white/[0.06] border-t border-white/[0.06]">
+          <div className="overflow-hidden rounded-lg border border-light-surface/20 bg-dark-surface/35 divide-y divide-light-surface/15">
             {linkedNotes.map((note) => (
               <button
                 key={note.id}
                 type="button"
                 onClick={() => openDrawer('note', note.id)}
-                className="flex w-full items-center justify-between gap-3 px-1 py-2.5 text-left transition-colors duration-150 hover:bg-white/[0.03]"
+                className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left transition-colors duration-state-change hover:bg-light-surface/10"
               >
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className="truncate text-sm font-medium text-[#ececec]">
+                  <span className="truncate font-body text-body-md font-medium text-light-surface">
                     {note.title}
                   </span>
                   {note.tags.length > 0 && (
@@ -530,7 +551,7 @@ export function ProjectDetailPage({
                     </div>
                   )}
                 </div>
-                <span className="shrink-0 text-[12px] tabular-nums text-[#787878]">
+                <span className="shrink-0 font-body text-label-sm tabular-nums text-light-surface/70">
                   {note.updated_at.slice(0, 10)}
                 </span>
               </button>

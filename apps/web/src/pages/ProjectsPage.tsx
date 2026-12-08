@@ -21,7 +21,6 @@ import {
   CompletionBar,
   InlineDatePicker,
   InlineSelect,
-  PageHeader,
   PriorityBadge,
   StatusBadge,
   TagPill,
@@ -44,10 +43,10 @@ const PRIORITY_WEIGHT: Record<Priority, number> = {
 };
 
 const STATUS_ACCENT: Record<ProjectStatus, string> = {
-  Planning: '#8f8f8f',
-  'In Progress': '#2383e2',
-  Done: '#10b981',
-  Archived: '#6b6b6b',
+  Planning: '#DEC0B7',
+  'In Progress': '#72D4EE',
+  Done: '#A0D2AE',
+  Archived: '#A58B83',
 };
 
 const UNTAGGED_COLUMN = '__untagged__';
@@ -150,10 +149,10 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
   const renderProjectCard = (project: ProjectWithStats) => (
     <div
       onClick={() => openProjectPage(project.id)}
-      className="group cursor-pointer rounded-md border border-white/[0.06] bg-[#222222] p-3 transition-colors duration-150 ease-out hover:bg-[#272727]"
+      className="group cursor-pointer rounded-lg border border-light-surface/20 bg-dark-surface/45 p-4 shadow-sm transition-colors duration-state-change ease-state-change hover:bg-dark-surface/60"
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="text-sm font-medium text-[#ececec]">{project.title}</span>
+        <span className="font-title text-title-md text-light-surface">{project.title}</span>
         <button
           type="button"
           onClick={(e) => {
@@ -161,10 +160,10 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
             openDrawer('project', project.id);
           }}
           title="Open in Side Peek"
-          className="rounded p-1 text-[#8f8f8f] opacity-0 transition-opacity duration-150 hover:bg-white/[0.08] hover:text-[#ececec] group-hover:opacity-100"
+          className="rounded-md p-1 text-light-surface/75 opacity-0 transition-opacity duration-state-change hover:bg-light-surface/15 hover:text-light-surface group-hover:opacity-100"
           aria-label={`Side peek ${project.title}`}
         >
-          <PanelRightOpen className="h-3.5 w-3.5" />
+          <PanelRightOpen className="h-4 w-4" />
         </button>
       </div>
 
@@ -178,21 +177,21 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
       )}
 
       {(project.start_date || project.end_date) && (
-        <div className="mt-2 flex items-center gap-1.5 text-[12px] tabular-nums text-[#8f8f8f]">
-          <Calendar className="h-3 w-3 shrink-0" />
+        <div className="mt-3 flex items-center gap-1.5 font-body text-label-sm tabular-nums text-light-surface/80">
+          <Calendar className="h-3.5 w-3.5 shrink-0" />
           <span>
-            {project.start_date ?? '—'} to {project.end_date ?? '—'}
+            {project.start_date ?? '—'} → {project.end_date ?? '—'}
           </span>
         </div>
       )}
 
-      <div className="mt-2.5 flex items-center justify-between gap-2">
+      <div className="mt-3 flex items-center justify-between gap-3">
         <CompletionBar
           completion={project.completion}
           completedCount={project.completed_tasks}
           totalCount={project.total_tasks}
         />
-        <span className="text-[12px] tabular-nums text-[#787878]">
+        <span className="font-body text-label-sm tabular-nums text-light-surface/85">
           {project.total_tasks} {project.total_tasks === 1 ? 'task' : 'tasks'}
         </span>
       </div>
@@ -200,7 +199,7 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
   );
 
   const renderGroupedTable = (statusesToShow: readonly ProjectStatus[]) => (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {statusesToShow.map((status) => {
         const groupProjects = projects
           .filter((p) => p.status === status)
@@ -208,157 +207,162 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
         const draft = groupNewTitles[status] ?? '';
 
         return (
-          <div key={status} className="space-y-1">
-            <div className="flex items-center gap-2 py-2">
+          <div key={status} className="flex flex-col gap-2.5">
+            <div className="flex items-center gap-2.5">
               <StatusBadge value={status} />
-              <span className="text-[13px] tabular-nums text-[#787878]">
+              <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 font-body text-label-sm tabular-nums text-light-surface/85">
                 {groupProjects.length}
               </span>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-[13px]">
-                <thead className="border-b border-white/[0.07] text-[#8f8f8f]">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Project name</th>
-                    <th className="px-3 py-2 font-medium">Status</th>
-                    <th className="px-3 py-2 font-medium">Priority</th>
-                    <th className="px-3 py-2 font-medium">Tags</th>
-                    <th className="px-3 py-2 font-medium">Start</th>
-                    <th className="px-3 py-2 font-medium">End</th>
-                    <th className="px-3 py-2 font-medium">Completion</th>
-                    <th className="w-10 px-2 py-2" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-white/[0.06]">
-                  {groupProjects.map((project) => (
-                    <tr
-                      key={project.id}
-                      onClick={() => openProjectPage(project.id)}
-                      className="cursor-pointer transition-colors duration-150 hover:bg-white/[0.03]"
-                    >
-                      <td className="py-2.5 pr-4 font-medium text-[#ececec]">
-                        {project.title}
-                      </td>
-                      <td className="px-3 py-2">
-                        <InlineSelect<ProjectStatus>
-                          value={project.status}
-                          options={PROJECT_STATUSES}
-                          onChange={(next) => {
-                            if (next) {
-                              void updateProject(project.id, { status: next });
-                            }
-                          }}
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <InlineSelect<Priority>
-                          value={project.priority}
-                          options={PRIORITIES}
-                          allowNull
-                          placeholder="—"
-                          renderOption={(opt) => <PriorityBadge value={opt} />}
-                          onChange={(next) =>
-                            void updateProject(project.id, { priority: next })
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <TagSelector
-                          scope="project"
-                          value={project.tags}
-                          multiple={false}
-                          onChange={(next) =>
-                            void updateProject(project.id, {
-                              tags: typeof next === 'string' ? next : null,
-                            })
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <InlineDatePicker
-                          value={project.start_date}
-                          onChange={(next) =>
-                            void updateProject(project.id, { start_date: next })
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <InlineDatePicker
-                          value={project.end_date}
-                          onChange={(next) =>
-                            void updateProject(project.id, { end_date: next })
-                          }
-                        />
-                      </td>
-                      <td className="px-3 py-2">
-                        <CompletionBar
-                          completion={project.completion}
-                          completedCount={project.completed_tasks}
-                          totalCount={project.total_tasks}
-                        />
-                      </td>
-                      <td className="px-2 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openDrawer('project', project.id);
-                          }}
-                          title="Side peek"
-                          className="rounded p-1 text-[#8f8f8f] transition-colors duration-150 hover:bg-white/[0.08] hover:text-[#ececec]"
-                          aria-label={`Side peek ${project.title}`}
-                        >
-                          <PanelRightOpen className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {groupProjects.length === 0 && (
+            <div className="overflow-hidden rounded-lg border border-light-surface/20 bg-dark-surface/35">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead className="border-b border-light-surface/15 bg-dark-surface/25 text-light-surface/80">
                     <tr>
-                      <td colSpan={8} className="py-4 text-[13px] text-[#6f6f6f]">
-                        No {status} projects.
-                      </td>
+                      <th className="px-4 py-3 font-body text-label-sm">Project name</th>
+                      <th className="px-3 py-3 font-body text-label-sm">Status</th>
+                      <th className="px-3 py-3 font-body text-label-sm">Priority</th>
+                      <th className="px-3 py-3 font-body text-label-sm">Tags</th>
+                      <th className="px-3 py-3 font-body text-label-sm">Start</th>
+                      <th className="px-3 py-3 font-body text-label-sm">End</th>
+                      <th className="px-3 py-3 font-body text-label-sm">Completion</th>
+                      <th className="w-10 px-2 py-3" />
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-light-surface/15">
+                    {groupProjects.map((project) => (
+                      <tr
+                        key={project.id}
+                        onClick={() => openProjectPage(project.id)}
+                        className="cursor-pointer transition-colors duration-state-change ease-state-change hover:bg-light-surface/10"
+                      >
+                        <td className="px-4 py-3 font-body text-body-md font-medium text-light-surface">
+                          {project.title}
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <InlineSelect<ProjectStatus>
+                            value={project.status}
+                            options={PROJECT_STATUSES}
+                            onChange={(next) => {
+                              if (next) {
+                                void updateProject(project.id, { status: next });
+                              }
+                            }}
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <InlineSelect<Priority>
+                            value={project.priority}
+                            options={PRIORITIES}
+                            allowNull
+                            placeholder="—"
+                            renderOption={(opt) => <PriorityBadge value={opt} />}
+                            onChange={(next) =>
+                              void updateProject(project.id, { priority: next })
+                            }
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <TagSelector
+                            scope="project"
+                            value={project.tags}
+                            multiple={false}
+                            onChange={(next) =>
+                              void updateProject(project.id, {
+                                tags: typeof next === 'string' ? next : null,
+                              })
+                            }
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <InlineDatePicker
+                            value={project.start_date}
+                            onChange={(next) =>
+                              void updateProject(project.id, { start_date: next })
+                            }
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <InlineDatePicker
+                            value={project.end_date}
+                            onChange={(next) =>
+                              void updateProject(project.id, { end_date: next })
+                            }
+                          />
+                        </td>
+                        <td className="px-3 py-2.5">
+                          <CompletionBar
+                            completion={project.completion}
+                            completedCount={project.completed_tasks}
+                            totalCount={project.total_tasks}
+                          />
+                        </td>
+                        <td className="px-2 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openDrawer('project', project.id);
+                            }}
+                            title="Side peek"
+                            className="rounded-md p-1 text-light-surface/75 transition-colors duration-state-change hover:bg-light-surface/15 hover:text-light-surface"
+                            aria-label={`Side peek ${project.title}`}
+                          >
+                            <PanelRightOpen className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {groupProjects.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={8}
+                          className="px-4 py-5 font-body text-body-md text-light-surface/65"
+                        >
+                          No {status} projects.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
 
-            <div className="flex items-center gap-2 border-t border-white/[0.06] py-2">
-              <Plus className="h-3.5 w-3.5 text-[#787878]" />
-              <input
-                type="text"
-                value={draft}
-                onChange={(e) =>
-                  setGroupNewTitles((prev) => ({ ...prev, [status]: e.target.value }))
-                }
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && draft.trim()) {
-                    e.preventDefault();
+              <div className="flex items-center gap-2 border-t border-light-surface/15 px-4 py-2.5">
+                <Plus className="h-3.5 w-3.5 text-light-surface/70" />
+                <input
+                  type="text"
+                  value={draft}
+                  onChange={(e) =>
+                    setGroupNewTitles((prev) => ({ ...prev, [status]: e.target.value }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && draft.trim()) {
+                      e.preventDefault();
+                      const title = draft.trim();
+                      setGroupNewTitles((prev) => ({ ...prev, [status]: '' }));
+                      void createProject({ title, status });
+                    }
+                  }}
+                  placeholder={`+ New ${status} project...`}
+                  className="flex-1 bg-transparent font-body text-label-lg text-light-surface placeholder-light-surface/55 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  disabled={!draft.trim()}
+                  onClick={() => {
+                    if (!draft.trim()) {
+                      return;
+                    }
                     const title = draft.trim();
                     setGroupNewTitles((prev) => ({ ...prev, [status]: '' }));
                     void createProject({ title, status });
-                  }
-                }}
-                placeholder={`+ New ${status} project...`}
-                className="flex-1 bg-transparent text-[13px] text-[#ececec] placeholder-[#6f6f6f] focus:outline-none"
-              />
-              <button
-                type="button"
-                disabled={!draft.trim()}
-                onClick={() => {
-                  if (!draft.trim()) {
-                    return;
-                  }
-                  const title = draft.trim();
-                  setGroupNewTitles((prev) => ({ ...prev, [status]: '' }));
-                  void createProject({ title, status });
-                }}
-                className="rounded-md border border-white/[0.08] bg-[#2b2b2b] px-2.5 py-1 text-[12px] font-medium text-[#ececec] transition-colors duration-150 hover:bg-[#353535] disabled:opacity-40"
-              >
-                New
-              </button>
+                  }}
+                  className="rounded-full border border-light-surface/20 bg-dark-surface/50 px-3 py-1 font-body text-label-sm text-light-surface transition-colors duration-state-change hover:bg-light-surface/15 disabled:opacity-40"
+                >
+                  New
+                </button>
+              </div>
             </div>
           </div>
         );
@@ -377,94 +381,99 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Projects"
-        subtitle="Plan and track active initiatives with isolated project task boards and rollups."
-        actions={
-          <button
-            type="button"
-            onClick={() => void handleCreateFromHeader()}
-            className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-[#2b2b2b] px-3 py-1.5 text-[13px] font-medium text-[#ececec] transition-colors duration-150 ease-out hover:bg-[#353535]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Project
-          </button>
-        }
-      />
+    <div className="flex flex-col gap-6">
+      {/* Compact Workspace Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-baseline gap-3">
+          <h1 className="font-headline font-bold text-headline-lg text-light-surface">
+            Projects
+          </h1>
+          <span className="font-body text-label-sm tabular-nums text-light-surface/75">
+            {projects.length} {projects.length === 1 ? 'Project' : 'Projects'} · Second Brain
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => void handleCreateFromHeader()}
+          className="inline-flex items-center gap-2 rounded-full bg-light-surface px-4 py-1.5 font-body text-label-lg text-light-on-surface shadow-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface/90"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New Project
+        </button>
+      </div>
 
       {/* Plan + Active View Switcher */}
-      <div className="flex flex-wrap items-center gap-4 border-b border-white/[0.07] pb-2.5">
-        <div className="flex items-center gap-1">
-          <span className="mr-1 text-[13px] font-medium text-[#787878]">
+      <div className="flex flex-wrap items-center gap-4 border-b border-light-surface/15 pb-3">
+        <div className="flex items-center gap-1.5">
+          <span className="mr-1 font-body text-label-sm text-light-surface/80">
             Plan
           </span>
           <button
             type="button"
             onClick={() => setTab('plan-board')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ease-out ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-body text-label-lg transition-colors duration-state-change ease-state-change ${
               tab === 'plan-board'
-                ? 'bg-white/[0.08] text-[#ececec]'
-                : 'text-[#8f8f8f] hover:bg-white/[0.04] hover:text-[#ececec]'
+                ? 'bg-dark-surface/50 text-light-surface shadow-sm ring-1 ring-light-surface/20'
+                : 'text-light-surface/85 hover:bg-light-surface/15 hover:text-light-surface'
             }`}
           >
-            <Kanban className="h-3.5 w-3.5" />
+            <Kanban className="h-3.5 w-3.5" aria-hidden="true" />
             Board
           </button>
           <button
             type="button"
             onClick={() => setTab('plan-archive')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ease-out ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-body text-label-lg transition-colors duration-state-change ease-state-change ${
               tab === 'plan-archive'
-                ? 'bg-white/[0.08] text-[#ececec]'
-                : 'text-[#8f8f8f] hover:bg-white/[0.04] hover:text-[#ececec]'
+                ? 'bg-dark-surface/50 text-light-surface shadow-sm ring-1 ring-light-surface/20'
+                : 'text-light-surface/85 hover:bg-light-surface/15 hover:text-light-surface'
             }`}
           >
-            <Archive className="h-3.5 w-3.5" />
+            <Archive className="h-3.5 w-3.5" aria-hidden="true" />
             Archive
           </button>
         </div>
 
-        <div className="h-4 w-px bg-white/[0.08]" />
+        <div className="h-5 w-px bg-light-surface/20" />
 
-        <div className="flex items-center gap-1">
-          <span className="mr-1 text-[13px] font-medium text-[#787878]">
+        <div className="flex items-center gap-1.5">
+          <span className="mr-1 font-body text-label-sm text-light-surface/80">
             Active
           </span>
           <button
             type="button"
             onClick={() => setTab('active-board')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ease-out ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-body text-label-lg transition-colors duration-state-change ease-state-change ${
               tab === 'active-board'
-                ? 'bg-white/[0.08] text-[#ececec]'
-                : 'text-[#8f8f8f] hover:bg-white/[0.04] hover:text-[#ececec]'
+                ? 'bg-dark-surface/50 text-light-surface shadow-sm ring-1 ring-light-surface/20'
+                : 'text-light-surface/85 hover:bg-light-surface/15 hover:text-light-surface'
             }`}
           >
-            <FolderKanban className="h-3.5 w-3.5" />
+            <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
             Board
           </button>
           <button
             type="button"
             onClick={() => setTab('active-table')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ease-out ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-body text-label-lg transition-colors duration-state-change ease-state-change ${
               tab === 'active-table'
-                ? 'bg-white/[0.08] text-[#ececec]'
-                : 'text-[#8f8f8f] hover:bg-white/[0.04] hover:text-[#ececec]'
+                ? 'bg-dark-surface/50 text-light-surface shadow-sm ring-1 ring-light-surface/20'
+                : 'text-light-surface/85 hover:bg-light-surface/15 hover:text-light-surface'
             }`}
           >
-            <Table2 className="h-3.5 w-3.5" />
+            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
             Active
           </button>
           <button
             type="button"
             onClick={() => setTab('all-table')}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors duration-150 ease-out ${
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-body text-label-lg transition-colors duration-state-change ease-state-change ${
               tab === 'all-table'
-                ? 'bg-white/[0.08] text-[#ececec]'
-                : 'text-[#8f8f8f] hover:bg-white/[0.04] hover:text-[#ececec]'
+                ? 'bg-dark-surface/50 text-light-surface shadow-sm ring-1 ring-light-surface/20'
+                : 'text-light-surface/85 hover:bg-light-surface/15 hover:text-light-surface'
             }`}
           >
-            <Table2 className="h-3.5 w-3.5" />
+            <Table2 className="h-3.5 w-3.5" aria-hidden="true" />
             All
           </button>
         </div>

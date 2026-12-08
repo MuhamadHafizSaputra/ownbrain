@@ -278,28 +278,28 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 px-4 pt-[12vh]"
+      className="fixed inset-0 z-[70] flex items-start justify-center bg-dark-surface/55 px-4 pt-[12vh] backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-white/[0.08] bg-[#202020] shadow-2xl"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-light-surface/25 bg-dark-surface/95 shadow-2xl backdrop-blur-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-3.5 py-2.5">
-          <Search className="h-4 w-4 text-[#8f8f8f]" />
+        <div className="flex items-center gap-2.5 border-b border-light-surface/15 px-4 py-3">
+          <Search className="h-4 w-4 text-light-surface/70" />
           <input
             type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search projects, tasks, notes, sprints, or create new..."
-            className="w-full bg-transparent text-sm text-[#ececec] placeholder-[#6f6f6f] focus:outline-none"
+            className="w-full bg-transparent font-body text-body-md text-light-surface placeholder-light-surface/60 focus:outline-none"
           />
-          {searching && <span className="text-[12px] text-[#8f8f8f]">Searching...</span>}
+          {searching && <span className="text-label-sm text-light-surface/70">Searching...</span>}
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-[#8f8f8f] transition-colors duration-150 hover:bg-[#2b2b2b] hover:text-[#ececec]"
+            className="rounded-md p-1 text-light-surface/70 transition-colors duration-state-change hover:bg-light-surface/15 hover:text-light-surface"
             aria-label="Close search"
           >
             <X className="h-4 w-4" />
@@ -316,15 +316,19 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                 type="button"
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => void item.onSelect()}
-                className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left transition-colors duration-150 ${
-                  active ? 'bg-white/[0.08] text-[#ececec]' : 'text-[#c8c8c8] hover:bg-white/[0.04]'
+                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-state-change ${
+                  active
+                    ? 'bg-light-surface/15 text-light-surface'
+                    : 'text-light-surface/85 hover:bg-light-surface/10'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0 text-[#8f8f8f]" />
+                <Icon className="h-4 w-4 shrink-0 text-light-surface/70" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-sm font-medium">{item.label}</div>
+                  <div className="truncate font-body text-body-md font-medium">{item.label}</div>
                   {item.sublabel && (
-                    <div className="truncate text-[12px] text-[#8f8f8f]">{item.sublabel}</div>
+                    <div className="truncate font-body text-label-sm text-light-surface/65">
+                      {item.sublabel}
+                    </div>
                   )}
                 </div>
               </button>
@@ -332,7 +336,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           })}
         </div>
 
-        <div className="flex items-center justify-between border-t border-white/[0.07] bg-[#191919] px-3.5 py-2 text-[12px] text-[#7a7a7a]">
+        <div className="flex items-center justify-between border-t border-light-surface/15 bg-dark-surface/60 px-4 py-2 text-label-sm text-light-surface/65">
           <span>Up/Down to navigate, Enter to open, Esc to close</span>
           <span>Live SQLite search</span>
         </div>

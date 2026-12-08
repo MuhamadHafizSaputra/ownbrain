@@ -74,7 +74,7 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     void planBar;
 
     // --- Sprints: create Current & Next sprints + Backlog assignment ---
-    await page.locator('aside nav').getByRole('button', { name: /^Sprints/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Sprints/ }).click();
     await expect(page.getByRole('heading', { name: 'Sprints' })).toBeVisible();
 
     // Create Current Sprint from empty state button
@@ -82,7 +82,7 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await expect(page.getByText('Sprint 1').first()).toBeVisible();
 
     // Create a Next Sprint via All tab + New sprint
-    await page.getByRole('button', { name: /^All$/ }).click();
+    await page.getByRole('tab', { name: /^All$/ }).click();
     await page.getByRole('button', { name: 'New sprint' }).last().click();
     await page.getByPlaceholder('New sprint name...').fill('Sprint 2');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -92,24 +92,26 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await page.getByRole('button', { name: 'Next', exact: true }).last().click();
 
     // Check Backlog tab & assign Beta Task 1 to Sprint 1
-    await page.getByRole('button', { name: /^Backlog/ }).click();
+    await page.getByRole('tab', { name: /^Backlog/ }).click();
     const betaBacklogRow = page.locator('tbody tr', { hasText: 'Beta Task 1' }).first();
     await expect(betaBacklogRow).toBeVisible();
     await betaBacklogRow.getByLabel('Assign sprint for Beta Task 1').selectOption({ index: 1 });
 
     // Check Current Sprint tab (Board & Table, By Judul & By Project)
-    await page.getByRole('button', { name: 'Current Sprint' }).click();
+    await page.getByRole('tab', { name: 'Current Sprint' }).click();
     await expect(page.getByText('Beta Task 1').first()).toBeVisible();
+    // Screenshot 6: Botanical Glass Sprints view
+    await saveNamedScreenshot(page, '06-sprints.png');
     await page.getByRole('button', { name: 'By Project' }).click();
     await page.getByRole('button', { name: 'Table', exact: true }).click();
     await expect(page.getByText('Beta Task 1').first()).toBeVisible();
 
     // --- Tasks: Today, By project, Completed Tasks, All tasks, Calendar + Side-Peek + Open Full Page ---
-    await page.locator('aside nav').getByRole('button', { name: /^Tasks/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Tasks/ }).click();
     await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
 
     // Create today tasks in different statuses (To-do, In Progress, Done, Archived) via Today tab
-    await page.getByRole('button', { name: 'Today', exact: true }).first().click();
+    await page.getByRole('tab', { name: 'Today', exact: true }).click();
 
     const addTodayTask = async (title: string, targetJudul?: 'In Progress' | 'Done' | 'Archived') => {
       await page.getByRole('button', { name: 'New', exact: true }).click();
@@ -130,21 +132,21 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await addTodayTask('Today Archived Task', 'Archived');
 
     // Verify By project tab
-    await page.getByRole('button', { name: 'By project' }).click();
+    await page.getByRole('tab', { name: 'By project' }).click();
     await expect(page.getByText('Alpha Task 1').first()).toBeVisible();
     await expect(page.getByText('Beta Task 1').first()).toBeVisible();
 
     // Verify Completed Tasks tab
-    await page.getByRole('button', { name: 'Completed Tasks' }).click();
+    await page.getByRole('tab', { name: 'Completed Tasks' }).click();
     await expect(page.getByText('Alpha Task 1').first()).toBeVisible();
     await expect(page.getByText('Today Done Task').first()).toBeVisible();
 
     // Verify All tasks tab
-    await page.getByRole('button', { name: 'All tasks' }).click();
+    await page.getByRole('tab', { name: 'All tasks' }).click();
     await expect(page.getByText('Today Todo Task').first()).toBeVisible();
 
     // Verify Calendar tab (FullCalendar + No Date drawer + dateClick + Side-Peek Drawer + Open Full Page)
-    await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+    await page.getByRole('tab', { name: 'Calendar', exact: true }).click();
     await expect(page.locator('.fc')).toBeVisible();
     await expect(page.getByText('No Date')).toBeVisible();
 
@@ -264,8 +266,8 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await expect(page.getByPlaceholder('Task name')).toHaveValue('Calendar Sprint Meeting');
 
     // --- Second Brain root dashboard ---
-    await page.locator('aside nav').getByRole('button', { name: 'Second Brain' }).click();
-    await expect(page.getByRole('heading', { name: 'Second Brain' })).toBeVisible();
+    await page.locator('header').getByRole('button', { name: 'Second Brain' }).click();
+    await expect(page.getByRole('heading', { name: /Second Brain/ })).toBeVisible();
 
     const dailyTasksSection = page.locator('section', {
       has: page.getByRole('heading', { name: 'daily tasks' }),
@@ -293,32 +295,69 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     expect(sprintRows[0]).toBe('Sprint 1');
     expect(sprintRows[1]).toBe('Sprint 2');
 
-    // Capture Screenshot 1: Second Brain dashboard
+    // Capture Screenshot 1: Second Brain Botanical Glass Dashboard
     await saveNamedScreenshot(page, '01-dashboard.png');
 
-    // --- Notes: Recently edited, By Projects, Table by category ---
-    await page.locator('aside nav').getByRole('button', { name: /^Notes/ }).click();
-    await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
+    // --- Dashboard Quick-Capture: Task / Note / Project -> exact <Title>.md + live UI ---
+    const quickInput = page.getByTestId('quick-capture-input');
+    const quickSubmit = page.getByTestId('quick-capture-submit');
+    await expect(quickInput).toBeVisible();
 
-    await page.getByRole('button', { name: 'New', exact: true }).click();
+    await page.getByTestId('quick-capture-mode-task').click();
+    await quickInput.fill('Quick Capture Task');
+    await quickSubmit.click();
+    await expect(dailyTasksSection.getByText('Quick Capture Task')).toBeVisible();
+    await expect
+      .poll(() => fs.existsSync(path.join(getTempVaultPath(), 'tasks', 'Quick Capture Task.md')))
+      .toBe(true);
+
+    await page.getByTestId('quick-capture-mode-note').click();
+    await quickInput.fill('Quick Capture Note');
+    await quickSubmit.click();
+    await expect
+      .poll(() => fs.existsSync(path.join(getTempVaultPath(), 'notes', 'Quick Capture Note.md')))
+      .toBe(true);
+
+    await page.getByTestId('quick-capture-mode-project').click();
+    await quickInput.fill('Quick Capture Project');
+    await quickSubmit.click();
+    await expect
+      .poll(() =>
+        fs.existsSync(path.join(getTempVaultPath(), 'projects', 'Quick Capture Project.md')),
+      )
+      .toBe(true);
+
+    // --- Notes: Recently edited, By Projects, Table by category ---
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Notes/ }).click();
+    await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
+    await expect(page.getByText('Quick Capture Note').first()).toBeVisible();
+
+    await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder('Note title...').fill('Meeting Architecture Note');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Meeting Architecture Note').first()).toBeVisible();
 
-    await page.getByRole('button', { name: 'By Projects' }).click();
+    await page.getByRole('tab', { name: 'By Projects' }).click();
     await expect(page.getByText('Unlinked Notes')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Table by category' }).click();
+    await page.getByRole('tab', { name: 'Table by category' }).click();
     await expect(page.getByText('Meeting Architecture Note').first()).toBeVisible();
 
-    await page.getByRole('button', { name: 'Recently edited' }).click();
+    await page.getByRole('tab', { name: 'Recently edited' }).click();
     await expect(page.getByText('Meeting Architecture Note').first()).toBeVisible();
+    // Screenshot 5: Botanical Glass Notes table view
+    await saveNamedScreenshot(page, '05-notes.png');
 
-    // --- Ctrl+K Search Palette ---
-    await page.keyboard.press('Control+k');
+    // --- Ctrl+K Search Palette (via TopNavPill button + keyboard) ---
+    await page.locator('header button[aria-label="Search vault"]').click();
     const searchInput = page.getByPlaceholder(
       'Search projects, tasks, notes, sprints, or create new...',
     );
+    await expect(searchInput).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(searchInput).toHaveCount(0);
+
+    await page.keyboard.press('Control+k');
     await expect(searchInput).toBeVisible();
     await searchInput.fill('Test Project A');
     const hitBtn = page
@@ -329,9 +368,27 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await hitBtn.click();
     await expect(page.getByPlaceholder('Project name...')).toHaveValue('Test Project A');
 
-    // --- Settings Modal: Rebuild SQLite Index & Export Vault ZIP ---
-    await page.getByRole('button', { name: 'Settings & Backup' }).click();
+    // --- Settings Modal: Appearance / Backdrop Switcher, Rebuild SQLite Index & Export Vault ZIP ---
+    await page.locator('header button[aria-label="Settings and Backup"]').click();
     await expect(page.getByRole('heading', { name: 'Vault & System Settings' })).toBeVisible();
+
+    // Backdrop switcher: Solid -> localStorage & DOM -> Botanical -> Video
+    await page.getByTestId('backdrop-mode-solid').click();
+    await expect(page.getByTestId('backdrop-solid')).toBeVisible();
+    expect(await page.evaluate(() => window.localStorage.getItem('sb_backdrop_mode'))).toBe('solid');
+
+    await page.getByTestId('backdrop-mode-botanical').click();
+    await expect(page.getByTestId('backdrop-image')).toBeVisible();
+    expect(await page.evaluate(() => window.localStorage.getItem('sb_backdrop_mode'))).toBe(
+      'botanical',
+    );
+
+    await page.getByTestId('backdrop-mode-video').click();
+    expect(await page.evaluate(() => window.localStorage.getItem('sb_backdrop_mode'))).toBe('video');
+    await expect(
+      page.locator('[data-testid="backdrop-video"], [data-testid="backdrop-image"]'),
+    ).toBeVisible();
+
     await page.getByRole('button', { name: 'Rebuild SQLite Index' }).click();
     await expect(
       page.getByText('SQLite index rebuilt cleanly from Markdown files.'),
@@ -349,8 +406,8 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
 
     await page.getByRole('button', { name: 'Close settings' }).click();
 
-    // --- Sidebar Trash: Delete -> Restore -> Delete -> Delete Permanently ---
-    await page.locator('aside nav').getByRole('button', { name: /^Notes/ }).click();
+    // --- TopNav Trash: Delete -> Restore -> Delete -> Delete Permanently ---
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Notes/ }).click();
     await page.getByRole('button', { name: 'Meeting Architecture Note' }).first().click();
     const noteDrawer = page.getByLabel('Side peek drawer');
     await expect(noteDrawer).toBeVisible();
@@ -358,7 +415,7 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await expect(noteDrawer).toHaveCount(0);
 
     // Open Trash and Restore
-    await page.locator('aside nav').getByRole('button', { name: /^Trash/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Trash/ }).click();
     await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible();
     const trashRow = page.locator('tbody tr', { hasText: 'Meeting Architecture Note' }).first();
     await expect(trashRow).toBeVisible();
@@ -366,11 +423,11 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await expect(page.locator('tbody tr', { hasText: 'Meeting Architecture Note' })).toHaveCount(0);
 
     // Verify restored in Notes, then delete again and purge permanently
-    await page.locator('aside nav').getByRole('button', { name: /^Notes/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Notes/ }).click();
     await page.getByRole('button', { name: 'Meeting Architecture Note' }).first().click();
     await page.getByLabel('Side peek drawer').getByRole('button', { name: 'Delete' }).click();
 
-    await page.locator('aside nav').getByRole('button', { name: /^Trash/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Trash/ }).click();
     const trashRow2 = page.locator('tbody tr', { hasText: 'Meeting Architecture Note' }).first();
     await expect(trashRow2).toBeVisible();
     await trashRow2.getByRole('button', { name: 'Delete Permanently' }).click();

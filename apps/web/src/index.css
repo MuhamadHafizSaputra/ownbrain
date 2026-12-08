@@ -4,15 +4,23 @@
 
 :root {
   color-scheme: dark;
-  --sb-canvas: #191919;
-  --sb-sidebar: #202020;
-  --sb-surface: #222222;
-  --sb-hover: #262626;
-  --sb-elevated: #2b2b2b;
-  --sb-hairline: rgba(255, 255, 255, 0.07);
-  --sb-text: #ececec;
-  --sb-muted: #8f8f8f;
-  --sb-accent: #2383e2;
+  /* Botanical Glass warm espresso palette */
+  --sb-surface: #19120C;
+  --sb-light: #FFF8F5;
+  --sb-sage: #A0D2AE;
+  --sb-cyan: #72D4EE;
+  --sb-terracotta: #FFB59C;
+
+  /* Semantic surface & hairline aliases */
+  --sb-canvas: #19120C;
+  --sb-sidebar: #211A14;
+  --sb-container: #261E17;
+  --sb-hover: #302821;
+  --sb-elevated: #3C332C;
+  --sb-hairline: rgba(255, 248, 245, 0.15);
+  --sb-text: #FFF8F5;
+  --sb-muted: #DEC0B7;
+  --sb-accent: #72D4EE;
 }
 
 * {
@@ -22,12 +30,14 @@
 html,
 body,
 #root {
+  min-height: 100%;
   height: 100%;
   margin: 0;
-  background-color: var(--sb-canvas);
-  color: var(--sb-text);
+  background-color: var(--sb-surface);
+  color: var(--sb-light);
   font-family:
-    'Inter',
+    'Outfit',
+    system-ui,
     -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',
@@ -37,17 +47,17 @@ body,
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Flat Notion property row override keeping E2E locator compatibility */
+/* Flat property row override keeping E2E locator compatibility */
 .sb-flat-prop {
   background-color: transparent;
-  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: background-color 150ms ease-out;
 }
 
 .sb-flat-prop:hover {
-  background-color: rgba(255, 255, 255, 0.03);
+  background-color: rgba(255, 248, 245, 0.05);
 }
 
-/* Subtle dark scrollbar */
+/* Clean warm dark scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -58,80 +68,113 @@ body,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 248, 245, 0.16);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 248, 245, 0.28);
 }
 
-/* BlockNote dark theme integration matching Notion #191919 */
+/* BlockNote dark theme harmonized with Botanical Glass warm espresso surfaces */
 .bn-mantine[data-mantine-color-scheme='dark'] {
   --bn-colors-editor-background: transparent;
-  --bn-colors-editor-text: #ececec;
-  --bn-colors-menu-background: #242424;
-  --bn-colors-menu-text: #ececec;
-  --bn-colors-tooltip-background: #2b2b2b;
-  --bn-colors-tooltip-text: #ececec;
-  --bn-colors-hovered-background: #2c2c2c;
-  --bn-colors-hovered-text: #ffffff;
-  --bn-colors-selected-background: #353535;
-  --bn-colors-selected-text: #ffffff;
-  --bn-colors-disabled-background: #202020;
-  --bn-colors-disabled-text: #6b6b6b;
-  --bn-colors-border: rgba(255, 255, 255, 0.08);
-  --bn-colors-side-menu: #6f6f6f;
-  --bn-border: 1px solid rgba(255, 255, 255, 0.08);
+  --bn-colors-editor-text: #FFF8F5;
+  --bn-colors-menu-background: rgba(38, 30, 23, 0.95);
+  --bn-colors-menu-text: #FFF8F5;
+  --bn-colors-tooltip-background: #302821;
+  --bn-colors-tooltip-text: #FFF8F5;
+  --bn-colors-hovered-background: rgba(255, 248, 245, 0.08);
+  --bn-colors-hovered-text: #FFF8F5;
+  --bn-colors-selected-background: rgba(160, 210, 174, 0.2);
+  --bn-colors-selected-text: #FFF8F5;
+  --bn-colors-disabled-background: #211A14;
+  --bn-colors-disabled-text: #A58B83;
+  --bn-colors-border: rgba(255, 248, 245, 0.15);
+  --bn-colors-side-menu: #A58B83;
+  --bn-border: 1px solid rgba(255, 248, 245, 0.15);
+}
+
+.sb-editor-shell {
+  border-color: rgba(255, 248, 245, 0.15);
+  background-color: rgba(25, 18, 12, 0.35);
 }
 
 .sb-editor-shell .bn-editor {
   padding-inline: 28px;
-  padding-block: 6px;
+  padding-block: 8px;
   background: transparent;
+  color: #FFF8F5;
   min-height: inherit;
 }
 
 .sb-editor-shell .bn-block-content {
   font-size: 14px;
   line-height: 1.65;
+  color: #FFF8F5;
 }
 
-/* FullCalendar quiet dark theme overrides */
+/* FullCalendar translucent Botanical Glass overrides */
 .fc {
-  --fc-border-color: rgba(255, 255, 255, 0.07);
-  --fc-page-bg-color: #191919;
-  --fc-neutral-bg-color: #202020;
-  --fc-neutral-text-color: #8f8f8f;
-  --fc-today-bg-color: rgba(35, 131, 226, 0.07);
-  --fc-event-bg-color: #242a32;
-  --fc-event-border-color: rgba(35, 131, 226, 0.5);
-  --fc-event-text-color: #ececec;
-  --fc-button-bg-color: #262626;
-  --fc-button-border-color: rgba(255, 255, 255, 0.08);
-  --fc-button-text-color: #e6e6e6;
-  --fc-button-hover-bg-color: #2f2f2f;
-  --fc-button-hover-border-color: rgba(255, 255, 255, 0.14);
-  --fc-button-active-bg-color: #353535;
-  --fc-button-active-border-color: rgba(255, 255, 255, 0.18);
+  --fc-border-color: rgba(255, 248, 245, 0.15);
+  --fc-page-bg-color: transparent;
+  --fc-neutral-bg-color: rgba(25, 18, 12, 0.35);
+  --fc-neutral-text-color: #DEC0B7;
+  --fc-today-bg-color: rgba(114, 212, 238, 0.12);
+  --fc-event-bg-color: rgba(160, 210, 174, 0.2);
+  --fc-event-border-color: rgba(160, 210, 174, 0.55);
+  --fc-event-text-color: #FFF8F5;
+  --fc-button-bg-color: rgba(25, 18, 12, 0.45);
+  --fc-button-border-color: rgba(255, 248, 245, 0.2);
+  --fc-button-text-color: #FFF8F5;
+  --fc-button-hover-bg-color: rgba(255, 248, 245, 0.12);
+  --fc-button-hover-border-color: rgba(255, 248, 245, 0.3);
+  --fc-button-active-bg-color: rgba(114, 212, 238, 0.22);
+  --fc-button-active-border-color: rgba(114, 212, 238, 0.5);
+  --fc-list-event-hover-bg-color: rgba(255, 248, 245, 0.08);
+}
+
+.fc .fc-scrollgrid,
+.fc .fc-view-harness {
+  background-color: rgba(25, 18, 12, 0.35);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.fc .fc-col-header-cell {
+  background-color: rgba(25, 18, 12, 0.45);
 }
 
 .fc .fc-col-header-cell-cushion,
 .fc .fc-daygrid-day-number {
-  color: #a6a6a6;
+  color: rgba(255, 248, 245, 0.8);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
+}
+
+.fc .fc-day-today .fc-daygrid-day-number {
+  color: #72D4EE;
+  font-weight: 600;
 }
 
 .fc .fc-toolbar-title {
   font-size: 1rem;
   font-weight: 600;
-  color: #ececec;
+  color: #FFF8F5;
   letter-spacing: -0.01em;
 }
 
+.fc .fc-event {
+  border-radius: 6px;
+  padding: 1px 4px;
+  backdrop-filter: blur(6px);
+}
+
 .fc .fc-button {
-  transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
   box-shadow: none !important;
 }
 

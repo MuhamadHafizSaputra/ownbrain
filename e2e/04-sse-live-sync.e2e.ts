@@ -8,7 +8,7 @@ test.describe('4. Live External .md File Edit -> Instant UI Push', () => {
     page,
   }) => {
     await page.goto('/#/tasks');
-    await page.getByRole('button', { name: 'All tasks' }).click();
+    await page.getByRole('tab', { name: 'All tasks' }).click();
 
     // Ensure a baseline task exists even if run standalone
     const existingCount = await page.getByText('SSE Target Task').count();
@@ -33,7 +33,7 @@ test.describe('4. Live External .md File Edit -> Instant UI Push', () => {
     });
 
     // Also create a brand new .md note file externally and verify it appears live
-    await page.locator('aside nav').getByRole('button', { name: /^Notes/ }).click();
+    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Notes/ }).click();
     const extNotePath = path.join(getTempVaultPath(), 'notes', 'external-sse-note.md');
     const nowIso = new Date().toISOString();
     fs.writeFileSync(

@@ -104,30 +104,32 @@ function DroppableKanbanColumn<T extends { id: string }>({
   return (
     <div
       ref={setNodeRef}
-      className={`flex min-h-[260px] w-[280px] shrink-0 flex-col rounded-lg px-1 py-1 transition-colors duration-150 ease-out ${
-        isOver ? 'bg-white/[0.03]' : 'bg-transparent'
+      className={`flex min-h-[260px] w-[290px] shrink-0 flex-col rounded-lg border p-3.5 transition-colors duration-state-change ease-state-change ${
+        isOver
+          ? 'border-dark-tertiary/60 bg-dark-surface/50'
+          : 'border-light-surface/20 bg-dark-surface/35'
       }`}
     >
-      <div className="flex items-center justify-between px-1.5 py-2">
+      <div className="flex items-center justify-between px-0.5 pb-3">
         <div className="flex min-w-0 items-center gap-2">
           {column.accentColor && (
             <span
-              className="h-2 w-2 shrink-0 rounded-full"
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: column.accentColor }}
             />
           )}
-          <span className="truncate text-[13px] font-medium text-[#b8b8b8]">
+          <span className="truncate font-title text-title-md text-light-surface">
             {column.title}
           </span>
         </div>
-        <span className="text-[13px] tabular-nums text-[#6f6f6f]">
+        <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 font-body text-label-sm tabular-nums text-light-surface">
           {column.items.length}
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 pt-1">
+      <div className="flex flex-1 flex-col gap-2.5">
         {column.items.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center px-3 py-6 text-center text-[13px] text-[#666666]">
+          <div className="flex flex-1 items-center justify-center px-3 py-6 text-center text-label-sm text-light-surface/60">
             {column.emptyLabel ?? 'Drop items here'}
           </div>
         ) : (
@@ -144,7 +146,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
         {onQuickCreate && (
           <div className="mt-auto pt-1">
             {adding ? (
-              <div className="rounded-md border border-white/[0.08] bg-[#222222] p-2.5">
+              <div className="rounded-lg border border-light-surface/20 bg-dark-surface/55 p-2.5">
                 <input
                   type="text"
                   autoFocus
@@ -160,7 +162,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
                     }
                   }}
                   placeholder={quickCreatePlaceholder}
-                  className="w-full bg-transparent text-[13px] text-[#ececec] placeholder-[#6f6f6f] focus:outline-none"
+                  className="w-full bg-transparent text-body-md text-light-surface placeholder-light-surface/60 focus:outline-none"
                 />
                 <div className="mt-2 flex items-center justify-end gap-1.5">
                   <button
@@ -169,7 +171,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
                       setAdding(false);
                       setTitle('');
                     }}
-                    className="rounded p-1 text-[#8f8f8f] transition-colors duration-150 hover:bg-white/[0.06] hover:text-[#ececec]"
+                    className="rounded p-1 text-light-surface/75 transition-colors duration-state-change hover:bg-light-surface/15 hover:text-light-surface"
                     aria-label="Cancel quick add"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -178,7 +180,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
                     type="button"
                     disabled={!title.trim() || submitting}
                     onClick={() => void handleSubmit()}
-                    className="rounded-md border border-white/[0.08] bg-[#2b2b2b] px-2.5 py-1 text-[12px] font-medium text-[#ececec] transition-colors duration-150 hover:bg-[#353535] disabled:opacity-40"
+                    className="rounded-full bg-light-surface px-3 py-1 text-label-sm font-medium text-light-on-surface transition-colors duration-state-change hover:bg-light-surface/90 disabled:opacity-40"
                   >
                     Add
                   </button>
@@ -188,7 +190,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
               <button
                 type="button"
                 onClick={() => setAdding(true)}
-                className="flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-[13px] font-medium text-[#8f8f8f] transition-colors duration-150 ease-out hover:bg-white/[0.04] hover:text-[#ececec]"
+                className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 font-body text-label-lg text-light-surface/85 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
               >
                 <Plus className="h-3.5 w-3.5" />
                 New
