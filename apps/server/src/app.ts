@@ -319,6 +319,23 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
       urlPath !== '/api' &&
       !urlPath.startsWith('/assets/')
     ) {
+      let decodedRel = '';
+      try {
+        decodedRel = decodeURIComponent(urlPath).replace(/^\/+/, '');
+      } catch {
+        decodedRel = '';
+      }
+      if (decodedRel && !decodedRel.includes('..')) {
+        const resolvedRoot = path.resolve(webDistDir);
+        const candidate = path.resolve(resolvedRoot, decodedRel);
+        if (
+          candidate.startsWith(`${resolvedRoot}${path.sep}`) &&
+          fs.existsSync(candidate) &&
+          fs.statSync(candidate).isFile()
+        ) {
+          return reply.sendFile(decodedRel);
+        }
+      }
       return reply.sendFile('index.html');
     }
     return reply.code(404).send({ error: `Route ${request.method} ${urlPath} not found` });
