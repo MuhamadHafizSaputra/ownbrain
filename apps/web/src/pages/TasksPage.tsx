@@ -1,0 +1,774 @@
+import { useEffect, useMemo, useState } from 'react';
+import FullCalendar from '@fullcalendar/react';
+import dayGridPlugin from '@fullcalendar/daygrid';
+import timeGridPlugin from '@fullcalendar/timegrid';
+import interactionPlugin, {
+  type DateClickArg,
+  type EventResizeDoneArg,
+} from '@fullcalendar/interaction';
+import type { EventClickArg, EventDropArg, EventInput } from '@fullcalendar/core';
+import {
+  Calendar as CalendarIcon,
+  ChevronDown,
+  ChevronRight,
+  FolderKanban,
+  Plus,
+} from 'lucide-react';
+import type {
+  CreateTaskInput,
+  Priority,
+  TaskJudul,
+  TaskWithStats,
+} from '@second-brain/core';
+
+const TASK_JUDUL_VALUES: readonly TaskJudul[] = ['To-do', 'In Progress', 'Done', 'Archived'];
+const PRIORITIES: readonly Priority[] = ['Low', 'Medium', 'High'];
+import type { TasksPageProps } from '../components/contracts';
+import {
+  CompletionBar,
+  InlineDatePicker,
+  InlineSelect,
+  PageHeader,
+  TagSelector,
+} from '../components/InlinePickers';
+import { useVault } from '../context/VaultContext';
+import { TaskDetailView } from './TaskDetailView';
+
+type TasksTab = 'calendar' | 'by-project' | 'today' | 'completed' | 'all';
+
+const TODAY_JUDUL_ORDER: Record<string, number> = {
+  'To-do': 0,
+  'In Progress': 1,
+  Done: 2,
+};
+
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatCalendarDate(date: Date | null, allDay: boolean): string | null {
+  if (!date) return null;
+  if (allDay) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return date.toISOString();
+}
+
+function getEventStyle(judul: TaskJudul | null): {
+  backgroundColor: string;
+  borderColor: string;
+  textColor: string;
+} {
+  switch (judul) {
+    case 'Done':
+      return {
+        backgroundColor: '#163526',
+        borderColor: '#226645',
+        textColor: '#86efac',
+      };
+    case 'In Progress':
+      return {
+        backgroundColor: '#172e47',
+        borderColor: '#2563eb',
+        textColor: '#93c5fd',
+      };
+    case 'Archived':
+      return {
+        backgroundColor: '#262626',
+        borderColor: '#3a3a3a',
+        textColor: '#8a8a8a',
+      };
+    default:
+      return {
+        backgroundColor: '#2a2a2a',
+        borderColor: '#454545',
+        textColor: '#f3f3f3',
+      };
+  }
+}
+
+function QuickAddTaskRow({
+  placeholder,
+  onAdd,
+}: {
+  placeholder: string;
+  onAdd: (title: string) => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex items-center gap-1.5 text-xs text-[#8a8a8a] transition hover:text-[#e6e6e6]"
+      >
+        <Plus className="h-3.5 w-3.5" />
+        New
+      </button>
+    );
+  }
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const trimmed = title.trim();
+        if (!trimmed) return;
+        setTitle('');
+        setOpen(false);
+        void onAdd(trimmed);
+      }}
+      className="flex items-center gap-2"
+    >
+      <input
+        autoFocus
+        type="text"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            setOpen(false);
+            setTitle('');
+          }
+        }}
+        placeholder={placeholder}
+        className="flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6e6e6e] focus:border-sky-500 focus:outline-none"
+      />
+      <button
+        type="submit"
+        className="rounded bg-sky-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-sky-500"
+      >
+        Add
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen(false);
+          setTitle('');
+        }}
+        className="rounded px-2 py-1 text-xs text-[#8a8a8a] hover:text-white"
+      >
+        Cancel
+      </button>
+    </form>
+  );
+}
+
+function TasksTable({
+  items,
+  emptyText,
+  quickAddPlaceholder,
+  createDefaults,
+}: {
+  items: TaskWithStats[];
+  emptyText: string;
+  quickAddPlaceholder: string;
+  createDefaults?: Omit<CreateTaskInput, 'title'>;
+}) {
+  const { projects, sprints, updateTask, createTask, openDrawer } = useVault();
+
+  return (
+    <div className="rounded-lg border border-[#2e2e2e] bg-[#202020]">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-left text-xs">
+          <thead>
+            <tr className="border-b border-[#2e2e2e] text-[#8a8a8a]">
+              <th className="px-4 py-2.5 font-medium">Task name</th>
+              <th className="px-3 py-2.5 font-medium">Judul</th>
+              <th className="px-3 py-2.5 font-medium">Priority</th>
+              <th className="px-3 py-2.5 font-medium">Due</th>
+              <th className="px-3 py-2.5 font-medium">Tags</th>
+              <th className="px-3 py-2.5 font-medium">Project</th>
+              <th className="px-3 py-2.5 font-medium">Sprint</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[#2a2a2a]">
+            {items.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="px-4 py-6 text-center text-[#7f7f7f]">
+                  {emptyText}
+                </td>
+              </tr>
+            ) : (
+              items.map((task) => (
+                <tr key={task.id} className="transition hover:bg-[#252525]">
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openDrawer('task', task.id)}
+                        className={`text-left font-medium hover:text-white hover:underline ${
+                          task.judul === 'Done'
+                            ? 'text-[#7f7f7f] line-through'
+                            : 'text-[#e6e6e6]'
+                        }`}
+                      >
+                        {task.title}
+                      </button>
+                      {task.subtasks_count > 0 && (
+                        <span className="rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[10px] text-[#8a8a8a]">
+                          {task.subtasks_done_count}/{task.subtasks_count}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <InlineSelect<TaskJudul>
+                      value={task.judul}
+                      options={TASK_JUDUL_VALUES}
+                      placeholder="Blank"
+                      allowNull={true}
+                      onChange={(next) => void updateTask(task.id, { judul: next })}
+                    />
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <InlineSelect<Priority>
+                      value={task.priority}
+                      options={PRIORITIES}
+                      placeholder="—"
+                      allowNull={true}
+                      onChange={(next) => void updateTask(task.id, { priority: next })}
+                    />
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <InlineDatePicker
+                      value={task.due}
+                      placeholder="Set due"
+                      onChange={(next) => void updateTask(task.id, { due: next })}
+                    />
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <TagSelector
+                      scope="task"
+                      value={task.tags}
+                      multiple={true}
+                      onChange={(next) => {
+                        const arr = Array.isArray(next) ? next : next ? [next] : [];
+                        void updateTask(task.id, { tags: arr });
+                      }}
+                    />
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <select
+                      aria-label={`Project for ${task.title}`}
+                      value={task.project_id ?? ''}
+                      onChange={(e) =>
+                        void updateTask(task.id, {
+                          project_id: e.target.value ? e.target.value : null,
+                        })
+                      }
+                      className="max-w-[150px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-[#cfcfcf] hover:border-[#383838] hover:bg-[#252525] focus:border-sky-500 focus:bg-[#191919] focus:outline-none"
+                    >
+                      <option value="" className="bg-[#202020]">
+                        —
+                      </option>
+                      {projects.map((p) => (
+                        <option key={p.id} value={p.id} className="bg-[#202020]">
+                          {p.title}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="px-3 py-2.5">
+                    <select
+                      aria-label={`Sprint for ${task.title}`}
+                      value={task.sprint_id ?? ''}
+                      onChange={(e) =>
+                        void updateTask(task.id, {
+                          sprint_id: e.target.value ? e.target.value : null,
+                        })
+                      }
+                      className="max-w-[140px] rounded border border-transparent bg-transparent px-1.5 py-1 text-xs text-[#cfcfcf] hover:border-[#383838] hover:bg-[#252525] focus:border-sky-500 focus:bg-[#191919] focus:outline-none"
+                    >
+                      <option value="" className="bg-[#202020]">
+                        —
+                      </option>
+                      {sprints.map((s) => (
+                        <option key={s.id} value={s.id} className="bg-[#202020]">
+                          {s.title}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      <div className="border-t border-[#2e2e2e] px-4 py-2">
+        <QuickAddTaskRow
+          placeholder={quickAddPlaceholder}
+          onAdd={async (title) => {
+            await createTask({
+              judul: 'To-do',
+              ...createDefaults,
+              title,
+            });
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+export function TasksPage({ initialView, selectedTaskId }: TasksPageProps) {
+  const { tasks, todayTasks, projects, createTask, updateTask, navigate, openDrawer } =
+    useVault();
+
+  const [activeTab, setActiveTab] = useState<TasksTab>(initialView ?? 'calendar');
+  const [noDateOpen, setNoDateOpen] = useState(true);
+  const [clickedDate, setClickedDate] = useState<string | null>(null);
+  const [dateTaskTitle, setDateTaskTitle] = useState('');
+
+  useEffect(() => {
+    if (initialView) {
+      setActiveTab(initialView);
+    }
+  }, [initialView]);
+
+  const calendarEvents = useMemo<EventInput[]>(() => {
+    return tasks
+      .filter((t) => Boolean(t.due))
+      .map((t) => {
+        const style = getEventStyle(t.judul);
+        return {
+          id: t.id,
+          title: t.title,
+          start: t.due!,
+          end: t.due_end ?? undefined,
+          allDay: !t.due!.includes('T'),
+          ...style,
+        };
+      });
+  }, [tasks]);
+
+  const undatedTasks = useMemo(
+    () => tasks.filter((t) => !t.due),
+    [tasks],
+  );
+
+  const todayList = useMemo(() => {
+    return todayTasks
+      .filter(
+        (t) => t.judul === 'To-do' || t.judul === 'In Progress' || t.judul === 'Done',
+      )
+      .sort((a, b) => {
+        const oa = a.judul ? (TODAY_JUDUL_ORDER[a.judul] ?? 99) : 99;
+        const ob = b.judul ? (TODAY_JUDUL_ORDER[b.judul] ?? 99) : 99;
+        return oa - ob;
+      });
+  }, [todayTasks]);
+
+  const completedTasks = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.judul === 'Done')
+        .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+    [tasks],
+  );
+
+  const allTasksSorted = useMemo(() => {
+    return [...tasks].sort((a, b) => {
+      if (!a.due && !b.due) return a.created_at.localeCompare(b.created_at);
+      if (!a.due) return 1;
+      if (!b.due) return -1;
+      return a.due.localeCompare(b.due);
+    });
+  }, [tasks]);
+
+  if (selectedTaskId) {
+    return (
+      <TaskDetailView
+        taskId={selectedTaskId}
+        onClose={() => navigate({ page: 'tasks', view: activeTab })}
+      />
+    );
+  }
+
+  const handleDateClick = (arg: DateClickArg) => {
+    setClickedDate(arg.dateStr);
+    setDateTaskTitle('');
+  };
+
+  const handleCreateDatedTask = async () => {
+    const title = dateTaskTitle.trim();
+    if (!title || !clickedDate) return;
+    const due = clickedDate;
+    setClickedDate(null);
+    setDateTaskTitle('');
+    await createTask({
+      title,
+      due,
+      judul: 'To-do',
+    });
+  };
+
+  const handleEventDrop = async (arg: EventDropArg) => {
+    const taskId = arg.event.id;
+    const existing = tasks.find((t) => t.id === taskId);
+    const nextDue = formatCalendarDate(arg.event.start, arg.event.allDay);
+    const nextDueEnd = arg.event.end
+      ? formatCalendarDate(arg.event.end, arg.event.allDay)
+      : existing?.due_end
+        ? null
+        : undefined;
+    try {
+      await updateTask(taskId, {
+        due: nextDue,
+        ...(nextDueEnd !== undefined ? { due_end: nextDueEnd } : {}),
+      });
+    } catch {
+      arg.revert();
+    }
+  };
+
+  const handleEventResize = async (arg: EventResizeDoneArg) => {
+    const taskId = arg.event.id;
+    const nextDueEnd = formatCalendarDate(arg.event.end, arg.event.allDay);
+    try {
+      await updateTask(taskId, { due_end: nextDueEnd });
+    } catch {
+      arg.revert();
+    }
+  };
+
+  const handleEventClick = (arg: EventClickArg) => {
+    openDrawer('task', arg.event.id);
+  };
+
+  const handleHeaderCreate = async () => {
+    const created = await createTask({
+      title: 'Untitled Task',
+      judul: activeTab === 'completed' ? 'Done' : 'To-do',
+      due: activeTab === 'today' ? getLocalTodayIso() : null,
+    });
+    openDrawer('task', created.id);
+  };
+
+  const tabs: Array<{ id: TasksTab; label: string }> = [
+    { id: 'calendar', label: 'Calendar' },
+    { id: 'by-project', label: 'By project' },
+    { id: 'today', label: 'Today' },
+    { id: 'completed', label: 'Completed Tasks' },
+    { id: 'all', label: 'All tasks' },
+  ];
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6 px-6 py-6">
+      <PageHeader
+        title="Tasks"
+        subtitle={`${tasks.length} tasks · ${tasks.filter((t) => t.judul !== 'Done' && t.judul !== 'Archived').length} open`}
+        actions={
+          <button
+            type="button"
+            onClick={() => void handleHeaderCreate()}
+            className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-sky-500"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Task
+          </button>
+        }
+      />
+
+      {/* Tabs */}
+      <div className="flex flex-wrap items-center gap-1 border-b border-[#2e2e2e]">
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              setActiveTab(tab.id);
+              navigate({ page: 'tasks', view: tab.id });
+            }}
+            className={`border-b-2 px-3 py-2 text-xs font-medium transition ${
+              activeTab === tab.id
+                ? 'border-sky-400 text-white'
+                : 'border-transparent text-[#8a8a8a] hover:text-[#e6e6e6]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Calendar Tab */}
+      {activeTab === 'calendar' && (
+        <div className="space-y-4">
+          {clickedDate && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleCreateDatedTask();
+              }}
+              className="flex flex-wrap items-center gap-2 rounded-lg border border-sky-500/40 bg-[#252525] px-4 py-2.5 text-xs"
+            >
+              <CalendarIcon className="h-4 w-4 text-sky-400" />
+              <span className="font-medium text-sky-300">
+                New task for {clickedDate}:
+              </span>
+              <input
+                autoFocus
+                type="text"
+                value={dateTaskTitle}
+                onChange={(e) => setDateTaskTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setClickedDate(null);
+                    setDateTaskTitle('');
+                  }
+                }}
+                placeholder="Task title..."
+                className="min-w-[220px] flex-1 rounded border border-[#3a3a3a] bg-[#191919] px-2.5 py-1 text-xs text-[#e6e6e6] placeholder-[#6e6e6e] focus:border-sky-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="rounded bg-sky-600 px-3 py-1 font-medium text-white hover:bg-sky-500"
+              >
+                Create
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setClickedDate(null);
+                  setDateTaskTitle('');
+                }}
+                className="rounded px-2 py-1 text-[#8a8a8a] hover:text-white"
+              >
+                Cancel
+              </button>
+            </form>
+          )}
+
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-4">
+            <div className="sb-calendar-dark lg:col-span-3 rounded-lg border border-[#2e2e2e] bg-[#202020] p-4">
+              <style>{`
+                .sb-calendar-dark .fc {
+                  --fc-border-color: #2e2e2e;
+                  --fc-page-bg-color: #202020;
+                  --fc-neutral-bg-color: #252525;
+                  --fc-list-event-hover-bg-color: #2a2a2a;
+                  --fc-today-bg-color: rgba(56, 189, 248, 0.08);
+                  --fc-button-bg-color: #252525;
+                  --fc-button-border-color: #383838;
+                  --fc-button-text-color: #e6e6e6;
+                  --fc-button-hover-bg-color: #2f2f2f;
+                  --fc-button-hover-border-color: #4a4a4a;
+                  --fc-button-active-bg-color: #0284c7;
+                  --fc-button-active-border-color: #0284c7;
+                  font-size: 12px;
+                }
+                .sb-calendar-dark .fc-toolbar-title {
+                  font-size: 1rem;
+                  font-weight: 600;
+                  color: #f3f3f3;
+                }
+                .sb-calendar-dark .fc-col-header-cell-cushion,
+                .sb-calendar-dark .fc-daygrid-day-number {
+                  color: #b5b5b5;
+                  text-decoration: none;
+                }
+                .sb-calendar-dark .fc-daygrid-day:hover {
+                  background-color: rgba(255, 255, 255, 0.02);
+                  cursor: pointer;
+                }
+                .sb-calendar-dark .fc-event {
+                  cursor: pointer;
+                  padding: 1px 4px;
+                  border-radius: 4px;
+                }
+              `}</style>
+              <FullCalendar
+                plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
+                initialView="dayGridMonth"
+                headerToolbar={{
+                  left: 'prev,next today',
+                  center: 'title',
+                  right: 'dayGridMonth,timeGridWeek',
+                }}
+                editable={true}
+                selectable={false}
+                dayMaxEvents={4}
+                height="auto"
+                events={calendarEvents}
+                dateClick={handleDateClick}
+                eventClick={handleEventClick}
+                eventDrop={(arg) => void handleEventDrop(arg)}
+                eventResize={(arg) => void handleEventResize(arg)}
+              />
+            </div>
+
+            {/* No Date collapsible drawer */}
+            <aside className="rounded-lg border border-[#2e2e2e] bg-[#202020] self-start">
+              <button
+                type="button"
+                onClick={() => setNoDateOpen((v) => !v)}
+                className="flex w-full items-center justify-between border-b border-[#2e2e2e] px-4 py-3 text-left text-xs font-semibold text-[#f3f3f3]"
+              >
+                <span className="flex items-center gap-1.5">
+                  {noDateOpen ? (
+                    <ChevronDown className="h-3.5 w-3.5 text-[#8a8a8a]" />
+                  ) : (
+                    <ChevronRight className="h-3.5 w-3.5 text-[#8a8a8a]" />
+                  )}
+                  No Date
+                </span>
+                <span className="rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[11px] font-normal text-[#9b9b9b]">
+                  {undatedTasks.length}
+                </span>
+              </button>
+
+              {noDateOpen && (
+                <div className="max-h-[540px] divide-y divide-[#2a2a2a] overflow-y-auto">
+                  {undatedTasks.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-xs text-[#7f7f7f]">
+                      All tasks have dates.
+                    </div>
+                  ) : (
+                    undatedTasks.map((t) => (
+                      <div key={t.id} className="space-y-1.5 px-3 py-2.5 hover:bg-[#252525]">
+                        <div className="flex items-start justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => openDrawer('task', t.id)}
+                            className="text-left text-xs font-medium text-[#e6e6e6] hover:text-white hover:underline"
+                          >
+                            {t.title}
+                          </button>
+                          <span className="shrink-0 rounded bg-[#2a2a2a] px-1.5 py-0.5 text-[10px] text-[#9b9b9b]">
+                            {t.judul ?? 'Blank'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <InlineDatePicker
+                            value={t.due}
+                            placeholder="Assign date"
+                            onChange={(next) => void updateTask(t.id, { due: next })}
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void updateTask(t.id, { due: getLocalTodayIso() })
+                            }
+                            className="rounded border border-[#343434] bg-[#252525] px-1.5 py-0.5 text-[10px] text-[#b5b5b5] hover:border-sky-500/40 hover:text-sky-300"
+                          >
+                            Today
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </aside>
+          </div>
+        </div>
+      )}
+
+      {/* By project (T6) */}
+      {activeTab === 'by-project' && (
+        <div className="space-y-6">
+          {projects.map((project) => {
+            const projTasks = allTasksSorted.filter(
+              (t) => t.project_id === project.id,
+            );
+            return (
+              <section key={project.id} className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <FolderKanban className="h-4 w-4 text-sky-400" />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate({ page: 'projects', projectId: project.id })
+                      }
+                      className="text-sm font-semibold text-[#f3f3f3] hover:underline"
+                    >
+                      {project.title}
+                    </button>
+                    <span className="rounded bg-[#252525] px-2 py-0.5 text-[11px] text-[#9b9b9b]">
+                      {project.status}
+                    </span>
+                    <span className="text-[11px] text-[#7f7f7f]">
+                      {projTasks.length} tasks
+                    </span>
+                  </div>
+                  <div className="w-36">
+                    <CompletionBar
+                      completion={project.completion}
+                      completedCount={project.completed_tasks}
+                      totalCount={project.total_tasks}
+                      showLabel={true}
+                    />
+                  </div>
+                </div>
+                <TasksTable
+                  items={projTasks}
+                  emptyText={`No tasks in ${project.title}.`}
+                  quickAddPlaceholder={`Add task to ${project.title}...`}
+                  createDefaults={{ project_id: project.id }}
+                />
+              </section>
+            );
+          })}
+
+          <section className="space-y-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#9b9b9b]">
+              <span>Unassigned Project</span>
+              <span className="rounded bg-[#252525] px-1.5 py-0.5 text-[11px] font-normal text-[#8a8a8a]">
+                {allTasksSorted.filter((t) => !t.project_id).length}
+              </span>
+            </div>
+            <TasksTable
+              items={allTasksSorted.filter((t) => !t.project_id)}
+              emptyText="No unassigned tasks."
+              quickAddPlaceholder="Add unassigned task..."
+              createDefaults={{ project_id: null }}
+            />
+          </section>
+        </div>
+      )}
+
+      {/* Today */}
+      {activeTab === 'today' && (
+        <TasksTable
+          items={todayList}
+          emptyText="No tasks due today."
+          quickAddPlaceholder="Add task due today..."
+          createDefaults={{ due: getLocalTodayIso(), judul: 'To-do' }}
+        />
+      )}
+
+      {/* Completed Tasks */}
+      {activeTab === 'completed' && (
+        <TasksTable
+          items={completedTasks}
+          emptyText="No completed tasks yet."
+          quickAddPlaceholder="Add completed task..."
+          createDefaults={{ judul: 'Done' }}
+        />
+      )}
+
+      {/* All tasks (sorted due asc) */}
+      {activeTab === 'all' && (
+        <TasksTable
+          items={allTasksSorted}
+          emptyText="No tasks yet."
+          quickAddPlaceholder="New task..."
+          createDefaults={{ judul: 'To-do' }}
+        />
+      )}
+    </div>
+  );
+}
+
+export default TasksPage;

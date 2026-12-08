@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  --sb-canvas: #191919;
+  --sb-sidebar: #202020;
+  --sb-surface: #252525;
+  --sb-elevated: #2f2f2f;
+  --sb-border: #2e2e2e;
+  --sb-text: #e6e6e6;
+  --sb-muted: #9b9b9b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--sb-canvas);
+  color: var(--sb-text);
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+}
+
+/* Subtle dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #333333;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #444444;
+}
+
+/* BlockNote dark theme integration matching Notion #191919 / #252525 */
+.bn-mantine[data-mantine-color-scheme='dark'] {
+  --bn-colors-editor-background: transparent;
+  --bn-colors-editor-text: #e6e6e6;
+  --bn-colors-menu-background: #252525;
+  --bn-colors-menu-text: #e6e6e6;
+  --bn-colors-tooltip-background: #2f2f2f;
+  --bn-colors-tooltip-text: #e6e6e6;
+  --bn-colors-hovered-background: #2f2f2f;
+  --bn-colors-hovered-text: #ffffff;
+  --bn-colors-selected-background: #383838;
+  --bn-colors-selected-text: #ffffff;
+  --bn-colors-disabled-background: #202020;
+  --bn-colors-disabled-text: #6b6b6b;
+  --bn-colors-border: #323232;
+  --bn-colors-side-menu: #737373;
+  --bn-border: 1px solid #323232;
+}
+
+.sb-editor-shell .bn-editor {
+  padding-inline: 28px;
+  padding-block: 10px;
+  background: transparent;
+  min-height: inherit;
+}
+
+.sb-editor-shell .bn-block-content {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* FullCalendar dark theme overrides so calendar blends seamlessly */
+.fc {
+  --fc-border-color: #2e2e2e;
+  --fc-page-bg-color: #191919;
+  --fc-neutral-bg-color: #202020;
+  --fc-neutral-text-color: #9b9b9b;
+  --fc-today-bg-color: rgba(59, 130, 246, 0.08);
+  --fc-event-bg-color: #2a3441;
+  --fc-event-border-color: #3b82f6;
+  --fc-event-text-color: #e6e6e6;
+  --fc-button-bg-color: #252525;
+  --fc-button-border-color: #323232;
+  --fc-button-text-color: #e6e6e6;
+  --fc-button-hover-bg-color: #2f2f2f;
+  --fc-button-hover-border-color: #3f3f3f;
+  --fc-button-active-bg-color: #383838;
+  --fc-button-active-border-color: #4a4a4a;
+}
+
+.fc .fc-col-header-cell-cushion,
+.fc .fc-daygrid-day-number {
+  color: #b8b8b8;
+  font-size: 12px;
+}
+
+.fc .fc-toolbar-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #e6e6e6;
+}

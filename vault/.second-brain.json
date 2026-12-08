@@ -1,0 +1,18 @@
+{
+  "project": [
+    { "name": "Collegue", "color": "#3B82F6" },
+    { "name": "Project", "color": "#8B5CF6" },
+    { "name": "Personal", "color": "#10B981" }
+  ],
+  "task": [
+    { "name": "Freelance", "color": "#F59E0B" },
+    { "name": "Competition", "color": "#EF4444" },
+    { "name": "Internship", "color": "#06B6D4" },
+    { "name": "Scholarship", "color": "#EC4899" }
+  ],
+  "note": [
+    { "name": "note", "color": "#64748B" },
+    { "name": "idea", "color": "#EAB308" },
+    { "name": "meeting", "color": "#6366F1" }
+  ]
+}

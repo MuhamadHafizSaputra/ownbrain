@@ -1,0 +1,26 @@
+{
+  "name": "second-brain",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first Second Brain web app backed by plain Markdown files, disposable SQLite WAL index, and MCP",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@second-brain/core && npm run build --workspace=@second-brain/mcp && npm run build --workspace=@second-brain/server && npm run build --workspace=@second-brain/web",
+    "dev": "node -e \"const { spawn } = require('child_process'); const opts = { stdio: 'inherit', shell: true }; const s = spawn('npm run dev --workspace=@second-brain/server', opts); const w = spawn('npm run dev --workspace=@second-brain/web', opts); const killAll = () => { s.kill(); w.kill(); process.exit(); }; process.on('SIGINT', killAll); process.on('SIGTERM', killAll);\"",
+    "start": "npm run start --workspace=@second-brain/server",
+    "test": "vitest run",
+    "typecheck": "npm run typecheck --workspace=@second-brain/core && npm run typecheck --workspace=@second-brain/mcp && npm run typecheck --workspace=@second-brain/server && npm run typecheck --workspace=@second-brain/web",
+    "test:e2e": "playwright test",
+    "import:appflowy": "tsx scripts/import-from-appflowy.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.1",
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}

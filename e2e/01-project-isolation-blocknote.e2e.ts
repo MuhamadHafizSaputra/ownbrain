@@ -1,0 +1,104 @@
+import { expect, test } from '@playwright/test';
+import { findMarkdownByTitle, waitForDiskFileContent } from './helpers';
+
+test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
+  test('creates two projects, edits Project A properties & BlockNote body without affecting Project B, and verifies .md disk state', async ({
+    page,
+  }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Second Brain' })).toBeVisible();
+
+    // Create Test Project A via UI
+    await page.locator('aside nav').getByRole('button', { name: /^Projects/ }).click();
+    await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'New Project' }).click();
+    const titleInputA = page.getByPlaceholder('Project name...');
+    await expect(titleInputA).toBeVisible();
+    await titleInputA.fill('Test Project A');
+    await titleInputA.press('Enter');
+
+    // Verify default callout is rendered in BlockNote
+    const calloutTitleInput = page.locator('[data-callout="info"] input[placeholder="Callout title..."]');
+    await expect(calloutTitleInput).toHaveValue('Project Description');
+
+    // Edit inline properties: Status -> In Progress, Priority -> High, Tag -> Project
+    const propRow = (label: string) =>
+      page
+        .locator('div.rounded-lg.bg-\\[\\#252525\\]')
+        .filter({ has: page.locator('span', { hasText: new RegExp(`^${label}$`) }) })
+        .first();
+
+    await propRow('Status').getByRole('button').click();
+    await page.getByRole('button', { name: 'In Progress', exact: true }).last().click();
+
+    await propRow('Priority').getByRole('button').click();
+    await page.getByRole('button', { name: 'High', exact: true }).last().click();
+
+    await propRow('Tag').getByRole('button').click();
+    await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/projects/') && res.request().method() === 'PATCH',
+      ),
+      page.getByRole('button', { name: 'Project', exact: true }).last().click(),
+    ]);
+
+    // Edit BlockNote body inside the callout or editor
+    const editorSurface = page.locator('.sb-editor-shell .ProseMirror');
+    await expect(editorSurface).toBeVisible();
+    const calloutContent = page.locator('[data-callout="info"] .bn-inline-content').first();
+    await calloutContent.click();
+    await page.keyboard.type('Alpha project architecture notes.');
+    await expect(page.locator('.sb-editor-shell')).toContainText('Alpha project architecture notes.');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Checklist verified for Project A.');
+    await expect(page.locator('.sb-editor-shell')).toContainText('Checklist verified for Project A.');
+    // Blur editor shell to flush debounced save immediately and wait for PATCH response
+    await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes('/api/projects/') && res.request().method() === 'PATCH',
+      ),
+      titleInputA.click(),
+    ]);
+
+    // Navigate back to Projects and create Test Project B
+    await page.locator('aside nav').getByRole('button', { name: /^Projects/ }).click();
+    await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'New Project' }).click();
+    const titleInputB = page.getByPlaceholder('Project name...');
+    await expect(titleInputB).toBeVisible();
+    await titleInputB.fill('Test Project B');
+    await titleInputB.press('Enter');
+
+    // Assert Project B in UI does NOT contain Project A's properties or body
+    await expect(page.locator('.sb-editor-shell')).not.toContainText('Alpha project architecture notes.');
+    await expect(page.locator('.sb-editor-shell')).not.toContainText('Checklist verified for Project A.');
+
+    // Verify Project A on disk: YAML frontmatter + Obsidian callout (> [!info])
+    const projAFile = findMarkdownByTitle('projects', 'Test Project A');
+    const projAContent = await waitForDiskFileContent(
+      projAFile.filePath,
+      (c) =>
+        c.includes('status: In Progress') &&
+        c.includes('priority: High') &&
+        c.includes('tags: Project') &&
+        c.includes('> [!info] Project Description') &&
+        c.includes('Alpha project architecture notes.'),
+    );
+    expect(projAContent).toContain('type: project');
+    expect(projAContent).toContain('> [!info] Project Description');
+
+    // Verify Project B on disk is untouched
+    const projBFile = findMarkdownByTitle('projects', 'Test Project B');
+    const projBContent = await waitForDiskFileContent(
+      projBFile.filePath,
+      (c) => c.includes('title: Test Project B') && c.includes('> [!info] Project Description'),
+    );
+    expect(projBContent).toContain('status: Planning');
+    expect(projBContent).toContain('priority: null');
+    expect(projBContent).toContain('tags: null');
+    expect(projBContent).not.toContain('Alpha project architecture notes.');
+    expect(projBContent).not.toContain('Checklist verified for Project A.');
+  });
+});

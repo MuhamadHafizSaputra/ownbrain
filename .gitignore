@@ -1,0 +1,20 @@
+# Dependencies & build artifacts
+node_modules/
+dist/
+.cache/
+*.tmp
+.env
+
+# Test outputs
+playwright-report/
+test-results/
+
+# Vault user data (keep empty folder skeleton & tag config)
+vault/*
+!vault/*/
+!vault/.trash/
+!vault/.second-brain.json
+vault/*/*
+!vault/*/.gitkeep
+!vault/.trash/.gitkeep
+vault/.cache/
