@@ -15,32 +15,26 @@ export function GlassShell({ onOpenSearch, onOpenSettings, children }: GlassShel
   return (
     <div className="relative flex min-h-screen w-full flex-col items-center gap-6 overflow-x-hidden bg-dark-surface px-4 py-5 font-body text-light-surface lg:px-10 lg:py-7">
       {effectiveBackdropMode === 'video' && (
-        <>
-          <video
-            autoPlay
-            muted
-            loop
-            playsInline
-            poster="/botanical-backdrop.jpg"
-            className="pointer-events-none fixed inset-0 h-full w-full object-cover"
-            data-testid="backdrop-video"
-          >
-            <source src="/botanical-backdrop.mp4" type="video/mp4" />
-          </video>
-          <div className="pointer-events-none fixed inset-0 bg-dark-surface/40" />
-        </>
+        <video
+          autoPlay
+          muted
+          loop
+          playsInline
+          poster="/botanical-backdrop.jpg"
+          className="pointer-events-none fixed inset-0 h-full w-full object-cover"
+          data-testid="backdrop-video"
+        >
+          <source src="/botanical-backdrop.mp4" type="video/mp4" />
+        </video>
       )}
 
       {effectiveBackdropMode === 'botanical' && (
-        <>
-          <img
-            src="/botanical-backdrop.jpg"
-            alt=""
-            className="pointer-events-none fixed inset-0 h-full w-full object-cover"
-            data-testid="backdrop-image"
-          />
-          <div className="pointer-events-none fixed inset-0 bg-dark-surface/40" />
-        </>
+        <img
+          src="/botanical-backdrop.jpg"
+          alt=""
+          className="pointer-events-none fixed inset-0 h-full w-full object-cover"
+          data-testid="backdrop-image"
+        />
       )}
 
       {effectiveBackdropMode === 'custom' && customBackdropUrl && (
@@ -51,7 +45,7 @@ export function GlassShell({ onOpenSearch, onOpenSettings, children }: GlassShel
             className="pointer-events-none fixed inset-0 h-full w-full object-cover"
             data-testid="backdrop-custom"
           />
-          <div className="pointer-events-none fixed inset-0 bg-dark-surface/45" />
+          <div className="pointer-events-none fixed inset-0 bg-black/10" />
         </>
       )}
 
@@ -85,17 +79,17 @@ export function GlassWindow({
 }: GlassWindowProps) {
   return (
     <div
-      className={`relative z-10 flex w-full max-w-7xl flex-1 flex-col overflow-hidden rounded-xl border border-light-surface/25 bg-dark-surface/50 shadow-2xl backdrop-blur-2xl ${className}`}
+      className={`relative z-10 flex w-full max-w-7xl flex-1 flex-col overflow-hidden rounded-xl border border-white/25 bg-[#121c12]/30 shadow-[0_24px_64px_rgba(0,0,0,0.22)] backdrop-blur-2xl ${className}`}
     >
-      <div className="flex items-center justify-between border-b border-light-surface/15 bg-dark-surface/25 px-4 py-2.5">
+      <div className="flex items-center justify-between border-b border-white/15 bg-white/[0.08] px-4 py-2.5">
         <div className="flex items-center gap-2">
-          <Lock className="h-3.5 w-3.5 text-light-surface/75" aria-hidden="true" />
-          <span className="font-body text-label-sm text-light-surface/80">{routeLabel}</span>
+          <Lock className="h-3.5 w-3.5 text-white/80" aria-hidden="true" />
+          <span className="font-body text-label-sm text-white/85">{routeLabel}</span>
         </div>
         <div className="flex items-center gap-1.5" aria-hidden="true">
-          <span className="h-2.5 w-2.5 rounded-full bg-light-surface/25" />
-          <span className="h-2.5 w-2.5 rounded-full bg-light-surface/25" />
-          <span className="h-2.5 w-2.5 rounded-full bg-light-surface/25" />
+          <span className="h-2.5 w-2.5 rounded-full bg-white/30" />
+          <span className="h-2.5 w-2.5 rounded-full bg-white/30" />
+          <span className="h-2.5 w-2.5 rounded-full bg-white/30" />
         </div>
       </div>
 
