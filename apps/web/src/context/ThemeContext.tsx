@@ -22,7 +22,7 @@ const VALID_BACKDROP_MODES: ReadonlySet<BackdropMode> = new Set([
 ]);
 
 function readInitialBackdropMode(): BackdropMode {
-  if (typeof window === 'undefined') return 'video';
+  if (typeof window === 'undefined') return 'botanical';
   try {
     const stored = window.localStorage.getItem(BACKDROP_MODE_STORAGE_KEY);
     if (stored && VALID_BACKDROP_MODES.has(stored as BackdropMode)) {
@@ -31,7 +31,7 @@ function readInitialBackdropMode(): BackdropMode {
   } catch {
     // Ignore storage access errors in restricted environments
   }
-  return 'video';
+  return 'botanical';
 }
 
 function readInitialCustomBackdropUrl(): string | null {
