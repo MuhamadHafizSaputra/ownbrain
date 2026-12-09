@@ -33,6 +33,13 @@ export type RouteState =
 
 export type DrawerTarget = { type: EntityType; id: string } | null;
 
+export interface WorkspaceTab {
+  id: string;
+  route: RouteState;
+  history: RouteState[];
+  historyIndex: number;
+}
+
 export interface VaultContextValue {
   // Core datasets
   projects: ProjectWithStats[];
@@ -50,6 +57,15 @@ export interface VaultContextValue {
   // Navigation & side-peek drawer
   route: RouteState;
   navigate: (next: RouteState) => void;
+  tabs: WorkspaceTab[];
+  activeTabId: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+  goBack: () => void;
+  goForward: () => void;
+  openNewTab: (initialRoute?: RouteState) => void;
+  selectTab: (tabId: string) => void;
+  closeTab: (tabId: string) => void;
   drawerTarget: DrawerTarget;
   openDrawer: (type: EntityType, id: string) => void;
   closeDrawer: () => void;

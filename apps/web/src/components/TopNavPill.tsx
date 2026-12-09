@@ -19,7 +19,7 @@ const NAV_ITEMS: ReadonlyArray<{
 ];
 
 export function TopNavPill({ onOpenSearch, onOpenSettings }: TopNavPillProps) {
-  const { route, navigate, projects, tasks, notes, sprints, trash } = useVault();
+  const { route, navigate, openNewTab, projects, tasks, notes, sprints, trash } = useVault();
 
   const counts: Record<Exclude<NavSection, 'dashboard'>, number> = {
     projects: projects.length,
@@ -33,7 +33,16 @@ export function TopNavPill({ onOpenSearch, onOpenSettings }: TopNavPillProps) {
     <header className="relative z-20 flex w-full max-w-4xl flex-wrap items-center justify-between gap-3 rounded-full border border-white/25 bg-white/15 px-5 py-2 shadow-[0_8px_32px_rgba(0,0,0,0.08)] backdrop-blur-xl">
       <button
         type="button"
-        onClick={() => navigate({ page: 'dashboard' })}
+        onClick={(e) => {
+          if (e.ctrlKey || e.metaKey) {
+            openNewTab({ page: 'dashboard' });
+          } else {
+            navigate({ page: 'dashboard' });
+          }
+        }}
+        onAuxClick={(e) => {
+          if (e.button === 1) openNewTab({ page: 'dashboard' });
+        }}
         aria-current={route.page === 'dashboard' ? 'page' : undefined}
         className="inline-flex items-center gap-2 rounded-full px-1.5 py-0.5 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.16)] transition-colors duration-state-change ease-state-change hover:text-white/85"
       >
@@ -49,7 +58,16 @@ export function TopNavPill({ onOpenSearch, onOpenSettings }: TopNavPillProps) {
             <button
               key={item.key}
               type="button"
-              onClick={() => navigate({ page: item.key })}
+              onClick={(e) => {
+                if (e.ctrlKey || e.metaKey) {
+                  openNewTab({ page: item.key });
+                } else {
+                  navigate({ page: item.key });
+                }
+              }}
+              onAuxClick={(e) => {
+                if (e.button === 1) openNewTab({ page: item.key });
+              }}
               aria-current={active ? 'page' : undefined}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-body text-label-lg drop-shadow-[0_1px_2px_rgba(0,0,0,0.14)] transition-colors duration-state-change ease-state-change ${
                 active

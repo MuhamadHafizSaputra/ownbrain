@@ -31,7 +31,7 @@ import type {
   VaultChangeEvent,
 } from '@second-brain/core';
 import { api } from '../lib/api';
-import type { DrawerTarget, RouteState, VaultContextValue } from '../components/contracts';
+import type { DrawerTarget, RouteState, VaultContextValue, WorkspaceTab } from '../components/contracts';
 
 interface ReminderToast {
   toastId: string;
@@ -103,7 +103,73 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [lastEvent, setLastEvent] = useState<VaultChangeEvent | null>(null);
 
-  const [route, setRoute] = useState<RouteState>(() => parseRouteFromHash());
+const TABS_STORAGE_KEY = 'sb_workspace_tabs_v1';
+
+function makeTabId(): string {
+  return `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function createWorkspaceTab(initialRoute: RouteState): WorkspaceTab {
+  return {
+    id: makeTabId(),
+    route: initialRoute,
+    history: [initialRoute],
+    historyIndex: 0,
+  };
+}
+
+function routesEqual(a: RouteState, b: RouteState): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; activeTabId: string } {
+  try {
+    const raw = window.localStorage.getItem(TABS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as { tabs?: WorkspaceTab[]; activeTabId?: string };
+      if (Array.isArray(parsed.tabs) && parsed.tabs.length > 0) {
+        const validTabs = parsed.tabs.filter(
+          (t) => t && typeof t.id === 'string' && t.route && typeof t.route.page === 'string',
+        );
+        if (validTabs.length > 0) {
+          const activeId =
+            parsed.activeTabId && validTabs.some((t) => t.id === parsed.activeTabId)
+              ? parsed.activeTabId
+              : validTabs[0].id;
+          // If the URL hash explicitly points to a different route, sync the active tab to it
+          const normalized = validTabs.map((t) => {
+            const history = Array.isArray(t.history) && t.history.length > 0 ? t.history : [t.route];
+            const historyIndex =
+              typeof t.historyIndex === 'number' &&
+              t.historyIndex >= 0 &&
+              t.historyIndex < history.length
+                ? t.historyIndex
+                : history.length - 1;
+            return { ...t, history, historyIndex };
+          });
+          return { tabs: normalized, activeTabId: activeId };
+        }
+      }
+    }
+  } catch {
+    // Ignore storage read failures
+  }
+  const first = createWorkspaceTab(fallbackRoute);
+  return { tabs: [first], activeTabId: first.id };
+}
+
+  const [tabState, setTabState] = useState<{ tabs: WorkspaceTab[]; activeTabId: string }>(() =>
+    loadInitialTabs(parseRouteFromHash()),
+  );
+  const tabs = tabState.tabs;
+  const activeTabId = tabState.activeTabId;
+  const activeTab = useMemo(
+    () => tabs.find((t) => t.id === activeTabId) ?? tabs[0],
+    [tabs, activeTabId],
+  );
+  const route = activeTab.route;
+  const canGoBack = activeTab.historyIndex > 0;
+  const canGoForward = activeTab.historyIndex < activeTab.history.length - 1;
   const [drawerTarget, setDrawerTarget] = useState<DrawerTarget>(null);
   const [toasts, setToasts] = useState<ReminderToast[]>([]);
 
@@ -163,8 +229,36 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   }, [refreshAll]);
 
   useEffect(() => {
+    try {
+      window.localStorage.setItem(TABS_STORAGE_KEY, JSON.stringify(tabState));
+    } catch {
+      // Ignore storage write failures
+    }
+  }, [tabState]);
+
+  useEffect(() => {
+    const nextHash = serializeRouteToHash(route);
+    if (window.location.hash !== nextHash) {
+      window.location.hash = nextHash;
+    }
+  }, [route]);
+
+  useEffect(() => {
     const onHashChange = () => {
-      setRoute(parseRouteFromHash());
+      const next = parseRouteFromHash();
+      setTabState((prev) => {
+        const current = prev.tabs.find((t) => t.id === prev.activeTabId) ?? prev.tabs[0];
+        if (routesEqual(current.route, next)) return prev;
+        const nextHistory = [...current.history.slice(0, current.historyIndex + 1), next];
+        return {
+          ...prev,
+          tabs: prev.tabs.map((t) =>
+            t.id === current.id
+              ? { ...t, route: next, history: nextHistory, historyIndex: nextHistory.length - 1 }
+              : t,
+          ),
+        };
+      });
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
@@ -207,11 +301,82 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   }, [refreshAll]);
 
   const navigate = useCallback((next: RouteState) => {
-    setRoute(next);
-    const nextHash = serializeRouteToHash(next);
-    if (window.location.hash !== nextHash) {
-      window.location.hash = nextHash;
-    }
+    setTabState((prev) => {
+      const current = prev.tabs.find((t) => t.id === prev.activeTabId) ?? prev.tabs[0];
+      if (routesEqual(current.route, next)) return prev;
+      const nextHistory = [...current.history.slice(0, current.historyIndex + 1), next];
+      return {
+        ...prev,
+        tabs: prev.tabs.map((t) =>
+          t.id === current.id
+            ? { ...t, route: next, history: nextHistory, historyIndex: nextHistory.length - 1 }
+            : t,
+        ),
+      };
+    });
+  }, []);
+
+  const goBack = useCallback(() => {
+    setTabState((prev) => {
+      const current = prev.tabs.find((t) => t.id === prev.activeTabId) ?? prev.tabs[0];
+      if (current.historyIndex <= 0) return prev;
+      const nextIndex = current.historyIndex - 1;
+      const nextRoute = current.history[nextIndex];
+      return {
+        ...prev,
+        tabs: prev.tabs.map((t) =>
+          t.id === current.id ? { ...t, route: nextRoute, historyIndex: nextIndex } : t,
+        ),
+      };
+    });
+  }, []);
+
+  const goForward = useCallback(() => {
+    setTabState((prev) => {
+      const current = prev.tabs.find((t) => t.id === prev.activeTabId) ?? prev.tabs[0];
+      if (current.historyIndex >= current.history.length - 1) return prev;
+      const nextIndex = current.historyIndex + 1;
+      const nextRoute = current.history[nextIndex];
+      return {
+        ...prev,
+        tabs: prev.tabs.map((t) =>
+          t.id === current.id ? { ...t, route: nextRoute, historyIndex: nextIndex } : t,
+        ),
+      };
+    });
+  }, []);
+
+  const openNewTab = useCallback((initialRoute?: RouteState) => {
+    const targetRoute: RouteState = initialRoute ?? { page: 'dashboard' };
+    const created = createWorkspaceTab(targetRoute);
+    setTabState((prev) => ({
+      tabs: [...prev.tabs, created],
+      activeTabId: created.id,
+    }));
+  }, []);
+
+  const selectTab = useCallback((tabId: string) => {
+    setTabState((prev) => {
+      if (!prev.tabs.some((t) => t.id === tabId)) return prev;
+      return { ...prev, activeTabId: tabId };
+    });
+  }, []);
+
+  const closeTab = useCallback((tabId: string) => {
+    setTabState((prev) => {
+      if (prev.tabs.length <= 1) {
+        const fresh = createWorkspaceTab({ page: 'dashboard' });
+        return { tabs: [fresh], activeTabId: fresh.id };
+      }
+      const idx = prev.tabs.findIndex((t) => t.id === tabId);
+      if (idx === -1) return prev;
+      const remaining = prev.tabs.filter((t) => t.id !== tabId);
+      const nextActiveId =
+        prev.activeTabId === tabId
+          ? remaining[Math.min(idx, remaining.length - 1)].id
+          : prev.activeTabId;
+      return { tabs: remaining, activeTabId: nextActiveId };
+    });
   }, []);
 
   const openDrawer = useCallback((type: EntityType, id: string) => {
@@ -393,6 +558,15 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       lastEvent,
       route,
       navigate,
+      tabs,
+      activeTabId,
+      canGoBack,
+      canGoForward,
+      goBack,
+      goForward,
+      openNewTab,
+      selectTab,
+      closeTab,
       drawerTarget,
       openDrawer,
       closeDrawer,
@@ -429,6 +603,15 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       lastEvent,
       route,
       navigate,
+      tabs,
+      activeTabId,
+      canGoBack,
+      canGoForward,
+      goBack,
+      goForward,
+      openNewTab,
+      selectTab,
+      closeTab,
       drawerTarget,
       openDrawer,
       closeDrawer,
