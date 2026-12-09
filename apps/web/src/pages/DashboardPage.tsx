@@ -287,7 +287,7 @@ export function DashboardPage({
       {/* Overlapping Frosted Quick-Capture Form */}
       <form
         onSubmit={(e) => void handleQuickCaptureSubmit(e)}
-        className="relative z-20 -mb-14 flex w-full max-w-xl flex-col gap-4 rounded-xl border border-white/25 bg-[#1f2933]/50 p-4 shadow-[0_20px_50px_rgba(0,0,0,0.22)] backdrop-blur-xl"
+        className="relative z-20 -mb-9 flex w-full max-w-xl flex-col gap-4 rounded-xl border border-white/25 bg-[#1f2933]/50 p-4 shadow-[0_20px_50px_rgba(0,0,0,0.22)] backdrop-blur-xl"
       >
         <div className="flex items-start gap-3">
           <input
@@ -368,7 +368,7 @@ export function DashboardPage({
       <GlassWindow
         routeLabel="secondbrain.local/vault"
         className="max-w-6xl"
-        contentClassName="p-6 pt-16 lg:p-8 lg:pt-16"
+        contentClassName="p-6 lg:p-8"
       >
         <div className="flex flex-col gap-6">
           {/* Quick-Nav Glass Cards */}
