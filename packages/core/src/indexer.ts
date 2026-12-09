@@ -702,17 +702,45 @@ export class VaultIndexer {
           fm.updated_at,
         );
 
-        // Reconcile any existing notes that reference this project id.
+        // Reconcile any existing notes that reference this project id or wikilink,
+        // and any existing tasks created out-of-order with a wikilink to this project.
+        const projectLookup = this.buildDbLookup('project');
         const noteRows = db
           .prepare<{ id: string; project_ids_json: string }>('SELECT id, project_ids_json FROM notes')
           .all();
+        const updateNoteProjectsJson = db.prepare(
+          'UPDATE notes SET project_ids_json = ? WHERE id = ?',
+        );
         const insertNp = db.prepare(
           'INSERT OR IGNORE INTO note_projects (note_id, project_id) VALUES (?, ?)',
         );
         for (const row of noteRows) {
-          const projectIds = parseJsonArray(row.project_ids_json);
-          if (projectIds.includes(fm.id)) {
+          const rawIds = parseJsonArray(row.project_ids_json);
+          const resolvedIds = Array.from(
+            new Set(
+              rawIds
+                .map((ref) => resolveRefWithLookup(ref, projectLookup))
+                .filter((id): id is string => Boolean(id)),
+            ),
+          );
+          if (JSON.stringify(resolvedIds) !== row.project_ids_json) {
+            updateNoteProjectsJson.run(JSON.stringify(resolvedIds), row.id);
+          }
+          if (resolvedIds.includes(fm.id)) {
             insertNp.run(row.id, fm.id);
+          }
+        }
+
+        const pendingTasks = db
+          .prepare<{ id: string; project_id: string }>(
+            "SELECT id, project_id FROM tasks WHERE project_id LIKE '%[[%'",
+          )
+          .all();
+        const updateTaskProject = db.prepare('UPDATE tasks SET project_id = ? WHERE id = ?');
+        for (const row of pendingTasks) {
+          const resolved = resolveRefWithLookup(row.project_id, projectLookup);
+          if (resolved && resolved !== row.project_id) {
+            updateTaskProject.run(resolved, row.id);
           }
         }
       } else if (parsed.type === 'sprint') {
@@ -736,6 +764,20 @@ export class VaultIndexer {
           fm.created_at,
           fm.updated_at,
         );
+
+        const sprintLookup = this.buildDbLookup('sprint');
+        const pendingSprintTasks = db
+          .prepare<{ id: string; sprint_id: string }>(
+            "SELECT id, sprint_id FROM tasks WHERE sprint_id LIKE '%[[%'",
+          )
+          .all();
+        const updateTaskSprint = db.prepare('UPDATE tasks SET sprint_id = ? WHERE id = ?');
+        for (const row of pendingSprintTasks) {
+          const resolved = resolveRefWithLookup(row.sprint_id, sprintLookup);
+          if (resolved && resolved !== row.sprint_id) {
+            updateTaskSprint.run(resolved, row.id);
+          }
+        }
       } else if (parsed.type === 'task') {
         const fm = parsed.frontmatter as TaskFrontmatter;
         const resolvedProjectId = this.resolveReference('project', fm.project_id);
@@ -768,6 +810,22 @@ export class VaultIndexer {
           fm.created_at,
           fm.updated_at,
         );
+
+        const taskLookup = this.buildDbLookup('task');
+        const pendingSubtasks = db
+          .prepare<{ id: string; parent_task_id: string }>(
+            "SELECT id, parent_task_id FROM tasks WHERE parent_task_id LIKE '%[[%'",
+          )
+          .all();
+        const updateSubtaskParent = db.prepare(
+          'UPDATE tasks SET parent_task_id = ? WHERE id = ?',
+        );
+        for (const row of pendingSubtasks) {
+          const resolved = resolveRefWithLookup(row.parent_task_id, taskLookup);
+          if (resolved && resolved !== row.parent_task_id) {
+            updateSubtaskParent.run(resolved, row.id);
+          }
+        }
       } else if (parsed.type === 'note') {
         const fm = parsed.frontmatter as NoteFrontmatter;
         const projectLookup = this.buildDbLookup('project');
