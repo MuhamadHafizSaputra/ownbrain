@@ -3,29 +3,37 @@
 ## 1. Directory Layout
 
 ```text
-D:\Second-Brain\
+ownbrain/
 ├── AGENTS.md                        # Mandatory AI agent entrypoint rules
 ├── ARCHITECTURE.md                  # System schemas, SQLite tables, API & MCP reference
-├── DECISIONS.md                     # Architectural Decision Records (ADR-001..005)
-├── PROGRESS.md                      # Atomic milestone checklist & Handoff Log
+├── CONTRIBUTING.md                  # Contributor guide & verification checklist
+├── DECISIONS.md                     # Architectural Decision Records (ADR-001..006)
+├── PROGRESS.md                      # Milestone checklist & Handoff Log
+├── README.md                        # Project overview, screenshots, Quickstart & MCP setup
 ├── package.json                     # npm workspaces: packages/*, apps/*
 ├── tsconfig.base.json               # Shared TypeScript compiler options
-├── .env.example                     # VAULT_PATH=D:\Second-Brain\vault, PORT=4747
-├── .gitignore                       # Ignores deps/builds/cache & user vault/*.md (keeps .gitkeep & .second-brain.json)
-├── start-second-brain.bat           # One-click Windows server + Edge/Chrome --app launcher
+├── .env.example                     # VAULT_PATH=./vault, PORT=4747
+├── .gitignore                       # Ignores deps/builds/cache & user vault/*.md (keeps .gitkeep)
+├── start-ownbrain.bat               # One-click Windows server + Edge/Chrome --app launcher
+├── docs/
+│   ├── logo.png                     # OwnBrain brand icon
+│   └── screenshots/                 # Matte-dark UI showcase screenshots
 ├── scripts/
+│   ├── seed-demo.mjs                # Seeds a demo workspace with sample projects/sprints/tasks/notes
+│   ├── sync-hybrid-links.mjs        # Backfills hybrid ID + [[wikilink]] frontmatter relations
 │   └── import-from-appflowy.ts      # Optional manual CLI importer (--dry-run, --help)
 ├── packages/
-│   ├── core/                        # Zod schemas, atomic .md engine, SQLite WAL indexer, chokidar watcher
+│   ├── core/                        # Zod schemas, atomic .md engine, SQLite WAL indexer, chokidar watcher, vault config & demo seeder
 │   └── mcp/                         # Local stdio MCP server (17 tools on top of @second-brain/core)
 ├── apps/
 │   ├── server/                      # Fastify REST API + SSE live push + Windows Toast scheduler + static web
-│   └── web/                         # React + Vite + Tailwind + BlockNote + @dnd-kit + FullCalendar
+│   ├── web/                         # React + Vite + Tailwind (Matte Dark) + BlockNote + @dnd-kit + FullCalendar
+│   └── desktop/                     # Tauri v2 Windows desktop wrapper, tray icon, splash screen & sidecar bundler
 └── vault/                           # Default VAULT_PATH (clean empty skeleton)
-    ├── projects/                    # Project .md files
-    ├── tasks/                       # Task .md files
-    ├── notes/                       # Note .md files
-    ├── sprints/                     # Sprint .md files
+    ├── projects/                    # Project .md files (<Exact Title>.md)
+    ├── tasks/                       # Task .md files (<Exact Title>.md)
+    ├── notes/                       # Note .md files (<Exact Title>.md)
+    ├── sprints/                     # Sprint .md files (<Exact Title>.md)
     ├── assets/                      # Uploaded/pasted local images (![](assets/...))
     ├── .trash/                      # Soft-deleted .md files
     ├── .second-brain.json           # Dynamic custom tag definitions & colors
@@ -38,7 +46,7 @@ D:\Second-Brain\
 
 All entities are stored as UTF-8 Markdown files with YAML frontmatter parsed/serialized via `gray-matter` and validated with `zod`.
 
-### Project (`vault/projects/<slug>.md`)
+### Project (`vault/projects/<Exact Title>.md`)
 ```yaml
 id: prj_xxxxxxxxxx
 type: project
@@ -53,7 +61,7 @@ updated_at: 2026-01-01T00:00:00.000Z
 ```
 Default body: `> [!info] Project Description`
 
-### Task (`vault/tasks/<slug>.md`)
+### Task (`vault/tasks/<Exact Title>.md`)
 ```yaml
 id: tsk_xxxxxxxxxx
 type: task
@@ -65,15 +73,18 @@ due_end: null               # YYYY-MM-DD or ISO datetime | null
 reminder_at: null           # ISO datetime | null
 reminder_sent: false        # boolean (default false)
 project_id: null            # Project.id or [[Project Title]] | null
+project: null               # Hybrid Obsidian wikilink ("[[projects/Title|Title]]") | null
 sprint_id: null             # Sprint.id or [[Sprint Title]] | null (single sprint)
+sprint: null                # Hybrid Obsidian wikilink ("[[sprints/Title|Title]]") | null
 parent_task_id: null        # Task.id | null (single parent task)
+parent_task: null           # Hybrid Obsidian wikilink ("[[tasks/Title|Title]]") | null
 tags: []                    # string[] (defaults include 'Freelance', 'Competition', 'Internship', 'Scholarship')
 created_at: 2026-01-01T00:00:00.000Z
 updated_at: 2026-01-01T00:00:00.000Z
 ```
 Default body: `> [!question] What's up?`
 
-### Sprint (`vault/sprints/<slug>.md`)
+### Sprint (`vault/sprints/<Exact Title>.md`)
 ```yaml
 id: spr_xxxxxxxxxx
 type: sprint
@@ -85,13 +96,14 @@ created_at: 2026-01-01T00:00:00.000Z
 updated_at: 2026-01-01T00:00:00.000Z
 ```
 
-### Note (`vault/notes/<slug>.md`)
+### Note (`vault/notes/<Exact Title>.md`)
 ```yaml
 id: not_xxxxxxxxxx
 type: note
 title: "Note Title"
 tags: []                    # string[] (defaults include 'note', 'idea', 'meeting')
 project_ids: []             # string[] (multi-project links)
+projects: []                # string[] (hybrid Obsidian wikilinks)
 created_at: 2026-01-01T00:00:00.000Z
 updated_at: 2026-01-01T00:00:00.000Z
 ```
@@ -165,7 +177,9 @@ SQLite runs in `WAL` mode (`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;
 | `DELETE` | `/api/trash/:trashId` | Permanently delete item from `vault/.trash/` |
 | `POST` | `/api/assets` | Multipart image upload -> `vault/assets/` (served at `/assets/*`) |
 | `GET` | `/api/events` | SSE stream (`vault:changed`, `reminder`) emitting `VaultChangeEvent` |
-| `GET` | `/api/system/info` | Active `vault_path`, `db_path`, `port`, entity `counts`, `last_indexed_at` |
+| `GET` | `/api/system/info` | Active `vault_path`, `db_path`, `port`, entity `counts`, `last_indexed_at`, `recent_vaults` |
+| `POST` | `/api/system/vault` | Hot-switch active vault folder and persist in OS user config |
+| `POST` | `/api/system/seed-demo` | Populate an empty/demo vault with sample Projects, Sprints, Tasks, and Notes |
 | `POST` | `/api/system/rebuild` | Force full SQLite rebuild from `.md` files |
 | `GET` | `/api/system/backup` | Stream ZIP backup of `VAULT_PATH` |
 

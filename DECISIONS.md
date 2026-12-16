@@ -58,3 +58,15 @@
   - Allow Zod schemas to accept any non-empty custom string tag while exporting the default tag constants.
   - Implement `deleteItem` as a soft-delete that moves the `.md` file into `<VAULT_PATH>/.trash/` (with original path metadata for restoration) and removes it from active SQLite tables; expose Restore and Permanent Purge via Sidebar Trash and `/api/trash`.
 - **Consequences**: Vault configuration and deleted items stay human-inspectable, git-friendly (`.second-brain.json` tracked; user notes/trash gitignored), and fully recoverable.
+
+---
+
+## ADR-006: Flat Matte-Dark Notion Workspace, OwnBrain Branding & Tauri v2 Desktop
+
+- **Status**: Accepted
+- **Context**: A daily-driver knowledge and task workspace needs crisp contrast, instant view switching, and minimal GPU/compositing overhead during long writing and planning sessions. In addition, public open-source distribution required a turnkey desktop installer, dynamic vault switching without hardcoded local paths, and a distinct brand identity (**OwnBrain**).
+- **Decision**:
+  - Adopt a flat, matte-dark Notion-inspired design system (`#191919`, `#202020`, `#252525`, `#2f2f2f`, `#2383e2`, JetBrains Mono) with workspace tabs, breadcrumbs, collapsible sidebar, and a strict zero-blur / zero-`<video>` / zero-`bg-fixed` performance invariant enforced in Playwright E2E (`e2e/09-notion-redesign-perf.e2e.ts`).
+  - Ship a **Tauri v2** Windows desktop wrapper (`apps/desktop`) with system tray integration, bundled Node/Fastify sidecar, native folder picker, and automated NSIS (`.exe`) + MSI (`.msi`) release builds via GitHub Actions.
+  - Resolve vaults dynamically via `VAULT_PATH`, user config (`%APPDATA%\OwnBrain\config.json` / `~/.config/ownbrain/config.json`), and an in-app **Vault Folder Switcher** + **Load Demo Workspace** seeder.
+- **Consequences**: Consistently crisp, low-latency desktop & web UX with zero personal path lock-in, ready for public open-source use.

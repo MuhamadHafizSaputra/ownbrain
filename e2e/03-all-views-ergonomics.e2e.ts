@@ -206,7 +206,7 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await expect(calEvent).toContainText('High');
     await expect(calEvent).toContainText('To-do');
 
-    // Drag-to-reschedule: mirror must track pointer without GlassWindow offset, and drop must not spawn Untitled tasks
+    // Drag-to-reschedule: mirror must track pointer accurately, and drop must not spawn Untitled tasks
     const sourceEventBox = await calEvent.boundingBox();
     expect(sourceEventBox).not.toBeNull();
 

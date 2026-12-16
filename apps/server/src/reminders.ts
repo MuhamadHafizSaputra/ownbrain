@@ -102,10 +102,10 @@ export class ReminderScheduler {
           if (this.enableToast) {
             try {
               this.notifier.notify({
-                title: 'Second Brain Reminder',
+                title: 'OwnBrain Reminder',
                 message: task.due ? `${task.title} (Due: ${task.due})` : task.title,
                 sound: true,
-                appID: 'Second Brain',
+                appID: 'OwnBrain',
               });
             } catch (err) {
               this.logger?.warn?.({ err, taskId: task.id }, 'Failed to trigger Windows toast notification');

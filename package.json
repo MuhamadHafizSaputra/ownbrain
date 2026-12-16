@@ -3,7 +3,23 @@
   "version": "1.0.0",
   "private": true,
   "license": "MIT",
-  "description": "Local-first Second Brain web app backed by plain Markdown files, disposable SQLite WAL index, and MCP",
+  "description": "OwnBrain — Local-first Notion-style workspace backed by plain Obsidian-compatible Markdown files, disposable SQLite FTS5 WAL index, Tauri v2 desktop app, and a 17-tool MCP server",
+  "homepage": "https://github.com/MuhamadHafizSaputra/ownbrain#readme",
+  "bugs": {
+    "url": "https://github.com/MuhamadHafizSaputra/ownbrain/issues"
+  },
+  "keywords": [
+    "ownbrain",
+    "second-brain",
+    "local-first",
+    "markdown",
+    "obsidian",
+    "notion-alternative",
+    "sqlite",
+    "mcp",
+    "tauri",
+    "knowledge-management"
+  ],
   "engines": {
     "node": ">=22.5.0"
   },

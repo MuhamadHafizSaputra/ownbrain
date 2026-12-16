@@ -4,14 +4,43 @@
 
 <h1 align="center">OwnBrain</h1>
 
-**Your local-first Second Brain — Notion-style project, sprint, task, and note workspaces backed 100% by plain Obsidian-compatible Markdown files, a disposable SQLite WAL index, a Tauri v2 Windows desktop app, and a 17-tool MCP server.**
+<p align="center">
+  <strong>Local-first Notion-style Second Brain backed 100% by plain Obsidian-compatible Markdown files.</strong><br />
+  Projects, sprints, tasks, calendar, BlockNote editor, disposable SQLite FTS5 WAL index, Tauri v2 Windows desktop app, and a built-in 17-tool AI MCP server.
+</p>
 
-[![CI](https://github.com/MuhamadHafizSaputra/ownbrain/actions/workflows/ci.yml/badge.svg)](https://github.com/MuhamadHafizSaputra/ownbrain/actions/workflows/ci.yml)
-[![Release Windows](https://github.com/MuhamadHafizSaputra/ownbrain/actions/workflows/release-windows.yml/badge.svg)](https://github.com/MuhamadHafizSaputra/ownbrain/actions/workflows/release-windows.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-2383e2.svg)](LICENSE)
-[![Node.js](https://img.shields.io/badge/Node.js-22.5%2B%20%2F%2024-339933.svg)](https://nodejs.org/)
-[![Tauri v2](https://img.shields.io/badge/Desktop-Tauri%20v2-ffc131.svg)](https://v2.tauri.app/)
-[![MCP](https://img.shields.io/badge/MCP-17%20Tools-e8e8e8.svg)](packages/mcp/src/server.ts)
+<p align="center">
+  <a href="https://github.com/MuhamadHafizSaputra/ownbrain/actions/workflows/ci.yml"><img src="https://github.com/MuhamadHafizSaputra/ownbrain/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  <a href="https://github.com/MuhamadHafizSaputra/ownbrain/actions/workflows/release-windows.yml"><img src="https://github.com/MuhamadHafizSaputra/ownbrain/actions/workflows/release-windows.yml/badge.svg" alt="Release Windows" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2383e2.svg" alt="License: MIT" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-22.5%2B%20%2F%2024-339933.svg" alt="Node.js" /></a>
+  <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Desktop-Tauri%20v2-ffc131.svg" alt="Tauri v2" /></a>
+  <a href="packages/mcp/src/server.ts"><img src="https://img.shields.io/badge/MCP-17%20Tools-c78561.svg" alt="MCP 17 Tools" /></a>
+</p>
+
+<p align="center">
+  <a href="#why-ownbrain">Why OwnBrain</a> ·
+  <a href="#visual-tour">Visual Tour</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#vault-folder-switcher--obsidian-compatibility">Obsidian Sync</a> ·
+  <a href="#mcp-setup-claude-desktop-cursor--antigravity">MCP Setup</a> ·
+  <a href="#architecture">Architecture</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="OwnBrain Home Dashboard" />
+</p>
+
+---
+
+## Highlights
+
+- **100% Plain Markdown on Disk** — Every Project, Task, Sprint, and Note is a clean UTF-8 `.md` file with YAML frontmatter. Open, edit, back up, or version-control your vault with Git or Obsidian anytime.
+- **Zero Lock-In & Zero Corruption Risk** — `.cache/index.db` (SQLite WAL + FTS5) is purely disposable. Delete it and OwnBrain rebuilds the full relational index automatically from your `.md` files.
+- **Matte-Dark, Zero-Lag Workspace** — Notion-inspired workspace tabs, breadcrumbs, command palette (`Ctrl+K`), side-peek drawers, drag-and-drop Kanban boards, FullCalendar scheduling, and BlockNote rich editing.
+- **Relational Rollups Without a Cloud Database** — Automatic project completion bars, sprint progress rings, task project-status rollups, subtasks, and live `[[wikilink]]` backlinks.
+- **Two-Way Live Sync** — Edit any `.md` file in Obsidian, VS Code, or via an AI agent; `chokidar` re-indexes immediately and pushes live SSE updates to the UI.
+- **Native AI Integration (17 MCP Tools)** — Connect Claude Desktop, Cursor, or Antigravity directly to your local vault over stdio MCP.
 
 ---
 
@@ -29,21 +58,22 @@
 
 ---
 
-## Screenshots
-
-### Home Dashboard & Today Focus
-![OwnBrain Home Dashboard](docs/screenshots/home.png)
+## Visual Tour
 
 ### Projects Board & Completion Rollups
+Manage `Plan` and `Active` projects side-by-side with cross-board drag-and-drop, tinted status lanes, and live task completion rollups.
 ![OwnBrain Projects](docs/screenshots/projects.png)
 
 ### Tasks & Interactive FullCalendar
+Schedule tasks across month/week views, drag-to-reschedule directly on the calendar, manage undated backlog items, or group by project.
 ![OwnBrain Tasks and Calendar](docs/screenshots/tasks-calendar.png)
 
-### Notes & Side Peek BlockNote Editor
+### Notes, BlockNote Editor & Live Backlinks
+Write in a full Notion-style block editor (callouts, tables, checklists, inline `[[wikilink]]` chips) in Side Peek or Full Page while storing standard Markdown on disk.
 ![OwnBrain Notes Side Peek](docs/screenshots/notes-sidepeek.png)
 
 ### Sprints & Timeline Planning
+Track `Current`, `Next`, `Future`, and `Past` sprints with live task completion rings, inline priority/status pickers, and backlog triage.
 ![OwnBrain Sprints Planning](docs/screenshots/sprints-planning.png)
 
 ---
@@ -82,16 +112,16 @@ npm run build
 .\start-ownbrain.bat
 ```
 
-*(Need to configure a custom vault or port? Copy `.env.example` to `.env` and adjust `VAULT_PATH=./vault` and `PORT=4747`.)*
+*(Need a custom vault path or port? Copy `.env.example` to `.env` and adjust `VAULT_PATH=./vault` and `PORT=4747`.)*
 
 ---
 
 ## Vault Folder Switcher & Obsidian Compatibility
 
-OwnBrain treats any folder with `projects/`, `tasks/`, `notes/`, and `sprints/` subdirectories as a live vault — including an existing **Obsidian** vault.
+OwnBrain treats any folder containing `projects/`, `tasks/`, `notes/`, and `sprints/` subdirectories as a live vault — including an existing **Obsidian** vault.
 
-- **Switch Vault Anytime:** Open **Settings -> Vault Folder** (or click **Vault Settings...** in the system tray), type or browse to any directory with the native folder picker, and click **Switch Vault**. Recent vaults are remembered automatically in your OS user config (`%APPDATA%\OwnBrain\config.json` on Windows, `~/.config/ownbrain/config.json` on macOS/Linux).
-- **Plain Markdown + YAML Frontmatter:** Every project, task, note, and sprint is an ordinary UTF-8 `.md` file:
+- **Switch Vault Anytime:** Open **Settings -> Vault Folder** (or **Vault Settings...** in the system tray), browse to any directory with the native folder picker, and click **Switch Vault**. Recent vaults are saved in `%APPDATA%\OwnBrain\config.json` (Windows) or `~/.config/ownbrain/config.json` (macOS/Linux).
+- **Plain Markdown + YAML Frontmatter:** Every entity is an ordinary UTF-8 `.md` file named `<Exact Title>.md`:
   ```markdown
   ---
   id: tsk_ab12cd34ef
@@ -100,15 +130,15 @@ OwnBrain treats any folder with `projects/`, `tasks/`, `notes/`, and `sprints/` 
   judul: In Progress
   priority: High
   due: "2026-12-20"
-  project_id: "[[OwnBrain Launch]]"
+  project: "[[OwnBrain Launch]]"
   tags:
     - Deep Work
   ---
 
   > [!question] What's up?
   ```
-- **Wikilink Resolution:** `project_id` and `sprint_id` accept either canonical IDs (`prj_...`, `spr_...`) or Obsidian wikilinks (`[[Project Title]]`).
-- **Live Two-Way Sync:** Editing any `.md` file in Obsidian, VS Code, or Notepad triggers `chokidar`, updates `.cache/index.db`, and pushes an SSE `vault:changed` event to the UI immediately.
+- **Hybrid ID + Wikilink Resolution:** Relations accept Obsidian wikilinks (`project: "[[Project Title]]"`, `sprint: "[[Sprint 14]]"`) as well as stable machine IDs (`project_id`, `sprint_id`), automatically kept in sync when files are renamed or edited externally.
+- **Live Two-Way Sync:** Editing any `.md` file in Obsidian, VS Code, or an AI tool triggers `chokidar`, updates `.cache/index.db`, and pushes an SSE `vault:changed` event to the UI immediately.
 - **Safe Soft Deletes & Disposable Index:** Deleted items move to `vault/.trash/` for instant restore. Deleting `vault/.cache/index.db` never loses data — OwnBrain rebuilds the SQLite WAL index automatically from your `.md` files.
 
 ---
@@ -127,11 +157,19 @@ flowchart LR
   Obsidian["Obsidian / External Editors"] -->|Direct .md Edits| Vault
 ```
 
+See [ARCHITECTURE.md](ARCHITECTURE.md) and [DECISIONS.md](DECISIONS.md) for full schemas, rollup formulas, REST/SSE endpoints, and ADRs.
+
 ---
 
 ## MCP Setup (Claude Desktop, Cursor & Antigravity)
 
-OwnBrain ships a local **stdio MCP server** (`packages/mcp`) exposing **17 tools** (`list_projects`, `create_project`, `update_project`, `list_tasks`, `create_task`, `update_task`, `link_subtask`, `get_today_tasks`, `get_calendar`, `list_notes`, `create_note`, `update_note`, `list_sprints`, `create_sprint`, `update_sprint`, `search_vault`, `delete_item`).
+OwnBrain ships a local **stdio MCP server** (`packages/mcp`) exposing **17 tools**:
+
+- **Projects:** `list_projects`, `create_project`, `update_project`
+- **Tasks & Calendar:** `list_tasks`, `create_task`, `update_task`, `link_subtask`, `get_today_tasks`, `get_calendar`
+- **Notes:** `list_notes`, `create_note`, `update_note`
+- **Sprints:** `list_sprints`, `create_sprint`, `update_sprint`
+- **Vault:** `search_vault`, `delete_item`
 
 Replace `D:/path/to/ownbrain` and `D:/path/to/your-vault` with your local paths.
 
