@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 320" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="nightSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b0d14" />
+      <stop offset="48%" stop-color="#161925" />
+      <stop offset="85%" stop-color="#221c29" />
+      <stop offset="100%" stop-color="#141418" />
+    </linearGradient>
+    <radialGradient id="cityGlow" cx="50%" cy="72%" r="55%">
+      <stop offset="0%" stop-color="#ff8a4c" stop-opacity="0.26" />
+      <stop offset="42%" stop-color="#5d78c8" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0b0d14" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="asphalt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1b1c22" />
+      <stop offset="100%" stop-color="#121316" />
+    </linearGradient>
+    <linearGradient id="streakRed" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#eb5757" stop-opacity="0" />
+      <stop offset="50%" stop-color="#ff6b6b" stop-opacity="0.8" />
+      <stop offset="100%" stop-color="#eb5757" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="streakAmber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#f2c94c" stop-opacity="0" />
+      <stop offset="50%" stop-color="#ffd57a" stop-opacity="0.75" />
+      <stop offset="100%" stop-color="#f2c94c" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="projectsBottomFade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="70%" stop-color="#191919" stop-opacity="0" />
+      <stop offset="100%" stop-color="#191919" stop-opacity="0.9" />
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="320" fill="url(#nightSky)" />
+  <rect width="1600" height="320" fill="url(#cityGlow)" />
+
+  <!-- Distant city skyline silhouettes -->
+  <g fill="#12141c">
+    <rect x="0" y="135" width="95" height="90" />
+    <rect x="90" y="102" width="68" height="123" />
+    <rect x="165" y="148" width="84" height="77" />
+    <rect x="258" y="88" width="58" height="137" />
+    <rect x="330" y="122" width="110" height="103" />
+    <rect x="460" y="96" width="64" height="129" />
+    <rect x="540" y="142" width="90" height="83" />
+    <rect x="960" y="130" width="88" height="95" />
+    <rect x="1062" y="92" width="72" height="133" />
+    <rect x="1148" y="138" width="98" height="87" />
+    <rect x="1256" y="76" width="66" height="149" />
+    <rect x="1338" y="114" width="104" height="111" />
+    <rect x="1456" y="140" width="144" height="85" />
+  </g>
+
+  <!-- Soft bokeh city lights -->
+  <g opacity="0.75">
+    <circle cx="122" cy="138" r="2.2" fill="#ffd480" />
+    <circle cx="286" cy="116" r="2.5" fill="#82b4ff" />
+    <circle cx="362" cy="152" r="1.8" fill="#ffd480" />
+    <circle cx="492" cy="128" r="2.6" fill="#ff7a7a" />
+    <circle cx="585" cy="164" r="2.1" fill="#82b4ff" />
+    <circle cx="660" cy="176" r="3" fill="#ff9f5a" opacity="0.6" />
+    <circle cx="728" cy="182" r="2.2" fill="#ffd480" opacity="0.7" />
+    <circle cx="885" cy="178" r="2.4" fill="#82b4ff" opacity="0.65" />
+    <circle cx="998" cy="154" r="2" fill="#ff7a7a" />
+    <circle cx="1098" cy="122" r="2.4" fill="#ffd480" />
+    <circle cx="1288" cy="108" r="2.5" fill="#82b4ff" />
+    <circle cx="1376" cy="144" r="2.2" fill="#ffd480" />
+    <circle cx="1512" cy="166" r="2" fill="#ff9f5a" />
+  </g>
+
+  <!-- Night-drive highway perspective -->
+  <polygon points="0,320 680,192 920,192 1600,320" fill="url(#asphalt)" />
+  <line x1="800" y1="194" x2="800" y2="320" stroke="#f2c94c" stroke-width="2" stroke-dasharray="16 14" opacity="0.45" />
+  <line x1="680" y1="192" x2="100" y2="320" stroke="#363b48" stroke-width="1.5" opacity="0.8" />
+  <line x1="920" y1="192" x2="1500" y2="320" stroke="#363b48" stroke-width="1.5" opacity="0.8" />
+
+  <!-- Overhead streetlamp arcs & light pools -->
+  <g fill="#ffb86c" opacity="0.45">
+    <ellipse cx="470" cy="212" rx="18" ry="4" />
+    <ellipse cx="620" cy="198" rx="12" ry="3" />
+    <ellipse cx="980" cy="198" rx="12" ry="3" />
+    <ellipse cx="1130" cy="212" rx="18" ry="4" />
+  </g>
+
+  <!-- Motion light trails -->
+  <path d="M 380 278 Q 620 228 760 202" fill="none" stroke="url(#streakRed)" stroke-width="3" opacity="0.8" />
+  <path d="M 430 284 Q 640 232 770 203" fill="none" stroke="url(#streakRed)" stroke-width="2" opacity="0.6" />
+  <path d="M 1220 278 Q 980 228 840 202" fill="none" stroke="url(#streakAmber)" stroke-width="3" opacity="0.75" />
+  <path d="M 1165 284 Q 955 232 830 203" fill="none" stroke="url(#streakAmber)" stroke-width="2" opacity="0.55" />
+
+  <rect width="1600" height="320" fill="url(#projectsBottomFade)" />
+</svg>

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { SwitchVaultInput, VaultConfigResponse } from '../lib/api';
 import type {
   CreateNoteInput,
   CreateProjectInput,
@@ -50,6 +51,7 @@ export interface VaultContextValue {
   tags: TagConfig;
   trash: TrashItem[];
   systemInfo: SystemInfo | null;
+  recentVaults: string[];
   loading: boolean;
   error: string | null;
   lastEvent: VaultChangeEvent | null;
@@ -89,6 +91,7 @@ export interface VaultContextValue {
   removeTag: (scope: TagEntityScope, name: string) => Promise<TagConfig>;
   uploadAsset: (file: File) => Promise<SavedAsset>;
   rebuildIndex: () => Promise<void>;
+  switchVault: (input: SwitchVaultInput) => Promise<VaultConfigResponse>;
 }
 
 export interface BlockNoteEditorProps {

@@ -3,8 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import AdmZip from 'adm-zip';
 import type { FastifyInstance } from 'fastify';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  BacklinkItem,
   CalendarResponse,
   NoteWithStats,
   ProjectWithStats,
@@ -12,6 +13,7 @@ import type {
   SearchResult,
   SprintWithStats,
   SystemInfo,
+  SystemVaultConfig,
   TagConfig,
   TaskWithStats,
   TrashItem,
@@ -153,6 +155,7 @@ function buildMultipartPayload(fieldName: string, filename: string, mimeType: st
 describe('@second-brain/server integration', () => {
   const cleanupDirs: string[] = [];
   const openApps: FastifyInstance[] = [];
+  let originalConfigEnv: string | undefined;
 
   function makeTempDir(prefix = 'sb-server-test-'): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -160,7 +163,18 @@ describe('@second-brain/server integration', () => {
     return dir;
   }
 
+  beforeEach(() => {
+    originalConfigEnv = process.env.OWNBRAIN_CONFIG_PATH;
+    const cfgDir = makeTempDir('sb-server-cfg-');
+    process.env.OWNBRAIN_CONFIG_PATH = path.join(cfgDir, 'config.json');
+  });
+
   afterEach(async () => {
+    if (originalConfigEnv === undefined) {
+      delete process.env.OWNBRAIN_CONFIG_PATH;
+    } else {
+      process.env.OWNBRAIN_CONFIG_PATH = originalConfigEnv;
+    }
     while (openApps.length > 0) {
       const app = openApps.pop();
       if (app) {
@@ -182,6 +196,7 @@ describe('@second-brain/server integration', () => {
       port: 4848,
       enableToast: false,
       watch: false,
+      persistVaultConfig: false,
       webDistDir: path.join(vaultPath, '__missing_web_dist__'),
     });
     openApps.push(app);
@@ -384,7 +399,7 @@ describe('@second-brain/server integration', () => {
     // 7. Custom Tags
     const getTagsRes = await app.inject({ method: 'GET', url: '/api/tags' });
     expect(getTagsRes.statusCode).toBe(200);
-    expect(getTagsRes.json<TagConfig>().task.some((t) => t.name === 'Freelance')).toBe(true);
+    expect(getTagsRes.json<TagConfig>().task.some((t) => t.name === 'Deep Work')).toBe(true);
 
     const addTagRes = await app.inject({
       method: 'POST',
@@ -469,6 +484,7 @@ describe('@second-brain/server integration', () => {
     const backupRes = await app.inject({ method: 'GET', url: '/api/system/backup' });
     expect(backupRes.statusCode).toBe(200);
     expect(backupRes.headers['content-type']).toContain('application/zip');
+    expect(backupRes.headers['content-disposition']).toMatch(/ownbrain-backup-\d{4}-\d{2}-\d{2}\.zip/);
 
     const zip = new AdmZip(backupRes.rawPayload);
     const entryNames = zip.getEntries().map((e) => e.entryName);
@@ -614,5 +630,495 @@ describe('@second-brain/server integration', () => {
 
     const missingApiRes = await app.inject({ method: 'GET', url: '/api/nonexistent' });
     expect(missingApiRes.statusCode).toBe(404);
+  });
+
+  it('supports include_body=false projection on list/today endpoints while preserving metadata, rollups, defaults, and detail bodies', async () => {
+    const vaultPath = makeTempDir('sb-server-include-body-');
+    const app = await buildServer({
+      vaultPath,
+      port: 0,
+      enableToast: false,
+      watch: false,
+      webDistDir: path.join(vaultPath, '__missing_web_dist__'),
+    });
+    openApps.push(app);
+
+    const projectBody = 'Detailed project specification body';
+    const sprintBody = 'Sprint planning notes body';
+    const taskBody = 'Detailed task checklist body';
+    const noteBody = 'Detailed architecture note body';
+    const today = '2026-12-09';
+
+    const projRes = await app.inject({
+      method: 'POST',
+      url: '/api/projects',
+      payload: {
+        title: 'Projection Project',
+        status: 'In Progress',
+        priority: 'High',
+        tags: 'Project',
+        body: projectBody,
+      },
+    });
+    expect(projRes.statusCode).toBe(201);
+    const project = projRes.json<ProjectWithStats>();
+
+    const sprintRes = await app.inject({
+      method: 'POST',
+      url: '/api/sprints',
+      payload: {
+        title: 'Projection Sprint',
+        sprint_status: 'Current',
+        body: sprintBody,
+      },
+    });
+    expect(sprintRes.statusCode).toBe(201);
+    const sprint = sprintRes.json<SprintWithStats>();
+
+    const taskRes = await app.inject({
+      method: 'POST',
+      url: '/api/tasks',
+      payload: {
+        title: 'Projection Task',
+        judul: 'To-do',
+        priority: 'Medium',
+        due: today,
+        project_id: project.id,
+        sprint_id: sprint.id,
+        tags: ['Freelance'],
+        body: taskBody,
+      },
+    });
+    expect(taskRes.statusCode).toBe(201);
+    const task = taskRes.json<TaskWithStats>();
+
+    const noteRes = await app.inject({
+      method: 'POST',
+      url: '/api/notes',
+      payload: {
+        title: 'Projection Note',
+        tags: ['note'],
+        project_ids: [project.id],
+        body: noteBody,
+      },
+    });
+    expect(noteRes.statusCode).toBe(201);
+    const note = noteRes.json<NoteWithStats>();
+
+    // Projects list with include_body=false vs default & detail
+    const projSlimRes = await app.inject({ method: 'GET', url: '/api/projects?include_body=false' });
+    expect(projSlimRes.statusCode).toBe(200);
+    const projSlim = projSlimRes.json<ProjectWithStats[]>();
+    expect(projSlim).toHaveLength(1);
+    expect(projSlim[0]).toMatchObject({
+      id: project.id,
+      title: 'Projection Project',
+      status: 'In Progress',
+      priority: 'High',
+      tags: 'Project',
+      body: '',
+      total_tasks: 1,
+      completed_tasks: 0,
+      completion: 0,
+      linked_notes_count: 1,
+    });
+
+    const projDefaultRes = await app.inject({ method: 'GET', url: '/api/projects' });
+    expect(projDefaultRes.statusCode).toBe(200);
+    expect(projDefaultRes.json<ProjectWithStats[]>()[0]?.body).toBe(projectBody);
+
+    const projDetailRes = await app.inject({ method: 'GET', url: `/api/projects/${project.id}` });
+    expect(projDetailRes.statusCode).toBe(200);
+    expect(projDetailRes.json<ProjectWithStats>().body).toBe(projectBody);
+
+    // Tasks list with include_body=false vs detail
+    const tasksSlimRes = await app.inject({ method: 'GET', url: '/api/tasks?include_body=false' });
+    expect(tasksSlimRes.statusCode).toBe(200);
+    const tasksSlim = tasksSlimRes.json<TaskWithStats[]>();
+    expect(tasksSlim).toHaveLength(1);
+    expect(tasksSlim[0]).toMatchObject({
+      id: task.id,
+      title: 'Projection Task',
+      judul: 'To-do',
+      priority: 'Medium',
+      project_id: project.id,
+      project_title: 'Projection Project',
+      sprint_id: sprint.id,
+      sprint_title: 'Projection Sprint',
+      tags: ['Freelance'],
+      body: '',
+    });
+
+    const taskDetailRes = await app.inject({ method: 'GET', url: `/api/tasks/${task.id}` });
+    expect(taskDetailRes.statusCode).toBe(200);
+    expect(taskDetailRes.json<TaskWithStats>().body).toBe(taskBody);
+
+    // Notes list with include_body=false vs detail
+    const notesSlimRes = await app.inject({ method: 'GET', url: '/api/notes?include_body=false' });
+    expect(notesSlimRes.statusCode).toBe(200);
+    const notesSlim = notesSlimRes.json<NoteWithStats[]>();
+    expect(notesSlim).toHaveLength(1);
+    expect(notesSlim[0]).toMatchObject({
+      id: note.id,
+      title: 'Projection Note',
+      tags: ['note'],
+      project_ids: [project.id],
+      project_titles: ['Projection Project'],
+      body: '',
+    });
+
+    const noteDetailRes = await app.inject({ method: 'GET', url: `/api/notes/${note.id}` });
+    expect(noteDetailRes.statusCode).toBe(200);
+    expect(noteDetailRes.json<NoteWithStats>().body).toBe(noteBody);
+
+    // Sprints list with include_body=false vs detail
+    const sprintsSlimRes = await app.inject({ method: 'GET', url: '/api/sprints?include_body=false' });
+    expect(sprintsSlimRes.statusCode).toBe(200);
+    const sprintsSlim = sprintsSlimRes.json<SprintWithStats[]>();
+    expect(sprintsSlim).toHaveLength(1);
+    expect(sprintsSlim[0]).toMatchObject({
+      id: sprint.id,
+      title: 'Projection Sprint',
+      sprint_status: 'Current',
+      body: '',
+      total_tasks: 1,
+      completed_tasks: 0,
+      completion: 0,
+    });
+
+    const sprintDetailRes = await app.inject({ method: 'GET', url: `/api/sprints/${sprint.id}` });
+    expect(sprintDetailRes.statusCode).toBe(200);
+    expect(sprintDetailRes.json<SprintWithStats>().body).toBe(sprintBody);
+
+    // Dashboard today with include_body=false vs default
+    const todaySlimRes = await app.inject({
+      method: 'GET',
+      url: `/api/dashboard/today?date=${today}&include_body=false`,
+    });
+    expect(todaySlimRes.statusCode).toBe(200);
+    const todaySlim = todaySlimRes.json<TaskWithStats[]>();
+    expect(todaySlim).toHaveLength(1);
+    expect(todaySlim[0]).toMatchObject({
+      id: task.id,
+      title: 'Projection Task',
+      project_title: 'Projection Project',
+      sprint_title: 'Projection Sprint',
+      body: '',
+    });
+
+    const todayDefaultRes = await app.inject({
+      method: 'GET',
+      url: `/api/dashboard/today?date=${today}`,
+    });
+    expect(todayDefaultRes.statusCode).toBe(200);
+    expect(todayDefaultRes.json<TaskWithStats[]>()[0]?.body).toBe(taskBody);
+  });
+
+  it('exposes GET /api/backlinks/:type/:id with entity type validation and live updates', async () => {
+    const vaultPath = makeTempDir('sb-server-backlinks-');
+    const app = await buildServer({
+      vaultPath,
+      port: 0,
+      enableToast: false,
+      watch: false,
+      webDistDir: path.join(vaultPath, '__missing_web_dist__'),
+    });
+    openApps.push(app);
+
+    const invalidTypeRes = await app.inject({
+      method: 'GET',
+      url: '/api/backlinks/invalid/id_123',
+    });
+    expect(invalidTypeRes.statusCode).toBe(400);
+
+    const projRes = await app.inject({
+      method: 'POST',
+      url: '/api/projects',
+      payload: { title: 'Knowledge Graph' },
+    });
+    expect(projRes.statusCode).toBe(201);
+    const project = projRes.json<ProjectWithStats>();
+
+    const noteRes = await app.inject({
+      method: 'POST',
+      url: '/api/notes',
+      payload: {
+        title: 'Graph Notes',
+        body: 'See [[Knowledge Graph|KG]] for architecture details.',
+      },
+    });
+    expect(noteRes.statusCode).toBe(201);
+    const note = noteRes.json<NoteWithStats>();
+
+    const backlinksRes = await app.inject({
+      method: 'GET',
+      url: `/api/backlinks/project/${project.id}`,
+    });
+    expect(backlinksRes.statusCode).toBe(200);
+    const backlinks = backlinksRes.json<BacklinkItem[]>();
+    expect(backlinks).toHaveLength(1);
+    expect(backlinks[0]).toMatchObject({
+      source_type: 'note',
+      source_id: note.id,
+      source_title: 'Graph Notes',
+      raw_target: 'Knowledge Graph',
+      snippet: 'See [[Knowledge Graph|KG]] for architecture details.',
+    });
+
+    const emptyRes = await app.inject({
+      method: 'GET',
+      url: `/api/backlinks/note/${note.id}`,
+    });
+    expect(emptyRes.statusCode).toBe(200);
+    expect(emptyRes.json<BacklinkItem[]>()).toEqual([]);
+  });
+
+  it('reads and saves freeform daily routine text to daily-routine.md', async () => {
+    const vaultPath = makeTempDir('sb-server-routine-');
+    const app = await buildServer({
+      vaultPath,
+      port: 0,
+      enableToast: false,
+      watch: false,
+      webDistDir: path.join(vaultPath, '__missing_web_dist__'),
+    });
+    openApps.push(app);
+
+    const initialRes = await app.inject({ method: 'GET', url: '/api/dashboard/routine' });
+    expect(initialRes.statusCode).toBe(200);
+    expect(initialRes.json()).toEqual({ content: '', updated_at: null });
+
+    const sampleRoutine = '06:00 Wake up & water\n06:30 Deep work — Final Task\n17:00 Workout';
+    const saveRes = await app.inject({
+      method: 'PUT',
+      url: '/api/dashboard/routine',
+      payload: { content: sampleRoutine },
+    });
+    expect(saveRes.statusCode).toBe(200);
+    const saved = saveRes.json<{ content: string; updated_at: string }>();
+    expect(saved.content).toBe(sampleRoutine);
+    expect(typeof saved.updated_at).toBe('string');
+
+    const diskPath = path.join(vaultPath, 'daily-routine.md');
+    expect(fs.existsSync(diskPath)).toBe(true);
+    expect(fs.readFileSync(diskPath, 'utf8')).toBe(sampleRoutine);
+
+    const reloadedRes = await app.inject({ method: 'GET', url: '/api/dashboard/routine' });
+    expect(reloadedRes.statusCode).toBe(200);
+    expect(reloadedRes.json<{ content: string; updated_at: string }>()).toEqual({
+      content: sampleRoutine,
+      updated_at: saved.updated_at,
+    });
+  });
+
+  it('supports GET/POST /api/system/vault with demo seeding, validation, and config persistence', async () => {
+    const vaultPath = makeTempDir('sb-server-vault-cfg-');
+    const app = await buildServer({
+      vaultPath,
+      port: 4949,
+      enableToast: false,
+      watch: false,
+      webDistDir: path.join(vaultPath, '__missing_web_dist__'),
+    });
+    openApps.push(app);
+
+    const initialRes = await app.inject({ method: 'GET', url: '/api/system/vault' });
+    expect(initialRes.statusCode).toBe(200);
+    const initialCfg = initialRes.json<SystemVaultConfig>();
+    expect(initialCfg.vault_path).toBe(path.resolve(vaultPath));
+    expect(initialCfg.config_path).toBe(path.resolve(process.env.OWNBRAIN_CONFIG_PATH!));
+    expect(initialCfg.is_empty).toBe(true);
+    expect(initialCfg.system_info.port).toBe(4949);
+    expect(initialCfg.system_info.counts.projects).toBe(0);
+
+    // Seed demo data into empty vault
+    const seedRes = await app.inject({
+      method: 'POST',
+      url: '/api/system/vault',
+      payload: { seed_demo: true },
+    });
+    expect(seedRes.statusCode).toBe(200);
+    const seededCfg = seedRes.json<SystemVaultConfig>();
+    expect(seededCfg.is_empty).toBe(false);
+    expect(seededCfg.system_info.counts.projects).toBe(4);
+    expect(seededCfg.system_info.counts.sprints).toBe(2);
+    expect(seededCfg.system_info.counts.tasks).toBe(12);
+    expect(seededCfg.system_info.counts.notes).toBe(5);
+    expect(seededCfg.recent_vaults).toContain(path.resolve(vaultPath));
+    expect(fs.existsSync(seededCfg.config_path)).toBe(true);
+
+    // Reject seeding demo data into non-empty vault
+    const reseedRes = await app.inject({
+      method: 'POST',
+      url: '/api/system/vault',
+      payload: { seed_demo: true },
+    });
+    expect(reseedRes.statusCode).toBe(400);
+
+    // Reject path traversal and non-directory file paths
+    const traversalRes = await app.inject({
+      method: 'POST',
+      url: '/api/system/vault',
+      payload: { vault_path: '../escaped-vault' },
+    });
+    expect(traversalRes.statusCode).toBe(400);
+
+    const filePath = path.join(vaultPath, 'not-a-dir.txt');
+    fs.writeFileSync(filePath, 'hello', 'utf8');
+    const fileRes = await app.inject({
+      method: 'POST',
+      url: '/api/system/vault',
+      payload: { vault_path: filePath },
+    });
+    expect(fileRes.statusCode).toBe(400);
+  });
+
+  it('hot-switches vaults across requests, SSE, reminders, and dynamic /assets/* serving with MIME types', async () => {
+    const vaultA = makeTempDir('sb-server-switch-a-');
+    const vaultB = makeTempDir('sb-server-switch-b-');
+    const webDistDir = makeTempDir('sb-server-switch-dist-');
+    fs.mkdirSync(path.join(webDistDir, 'assets'), { recursive: true });
+    fs.writeFileSync(path.join(webDistDir, 'index.html'), '<!doctype html><html><body>OwnBrain</body></html>');
+    fs.writeFileSync(path.join(webDistDir, 'assets', 'bundle.js'), 'export const ok = true;');
+    fs.writeFileSync(path.join(webDistDir, 'assets', 'app.css'), 'body { color: #111; }');
+
+    const notifyCalls: ReminderNotificationPayload[] = [];
+    const app = await buildServer({
+      vaultPath: vaultA,
+      port: 0,
+      enableToast: true,
+      notifier: {
+        notify: (payload) => {
+          notifyCalls.push(payload);
+        },
+      },
+      watch: false,
+      persistVaultConfig: false,
+      webDistDir,
+    });
+    openApps.push(app);
+
+    const address = await app.listen({ host: '127.0.0.1', port: 0 });
+    const sse = await SseReader.connect(`${address}/api/events`);
+
+    try {
+      // Populate vaultA with a project and an asset
+      const projARes = await app.inject({
+        method: 'POST',
+        url: '/api/projects',
+        payload: { title: 'Vault A Project' },
+      });
+      expect(projARes.statusCode).toBe(201);
+
+      const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      const assetARes = await app.inject({
+        method: 'POST',
+        url: '/api/assets',
+        payload: {
+          filename: 'alpha.png',
+          base64: pngBytes.toString('base64'),
+          mime_type: 'image/png',
+        },
+      });
+      expect(assetARes.statusCode).toBe(201);
+      const savedAssetA = assetARes.json<SavedAsset>();
+
+      const fetchAssetARes = await app.inject({ method: 'GET', url: savedAssetA.url });
+      expect(fetchAssetARes.statusCode).toBe(200);
+      expect(fetchAssetARes.headers['content-type']).toBe('image/png');
+
+      // Check webDistDir/assets/*.js and .css MIME types & traversal rejection
+      const jsRes = await app.inject({ method: 'GET', url: '/assets/bundle.js' });
+      expect(jsRes.statusCode).toBe(200);
+      expect(jsRes.headers['content-type']).toBe('application/javascript; charset=utf-8');
+
+      const cssRes = await app.inject({ method: 'GET', url: '/assets/app.css' });
+      expect(cssRes.statusCode).toBe(200);
+      expect(cssRes.headers['content-type']).toBe('text/css; charset=utf-8');
+
+      const badAssetRes = await app.inject({ method: 'GET', url: '/assets/..%2Fpackage.json' });
+      expect(badAssetRes.statusCode).toBe(400);
+
+      // Hot switch to vaultB
+      const switchRes = await app.inject({
+        method: 'POST',
+        url: '/api/system/vault',
+        payload: { vault_path: vaultB },
+      });
+      expect(switchRes.statusCode).toBe(200);
+      const switchedCfg = switchRes.json<SystemVaultConfig>();
+      expect(switchedCfg.vault_path).toBe(path.resolve(vaultB));
+      expect(switchedCfg.is_empty).toBe(true);
+      expect(app.engine.getSystemInfo().vault_path).toBe(path.resolve(vaultB));
+
+      const switchFrame = await sse.waitFor(
+        (frame) =>
+          frame.event === 'vault:changed' &&
+          frame.data.event === 'switched' &&
+          frame.data.entity_type === 'vault',
+        1500,
+      );
+      expect(switchFrame.data.event).toBe('switched');
+
+      // Vault A entities & assets are no longer served; webDist assets still work
+      const listProjectsB = await app.inject({ method: 'GET', url: '/api/projects' });
+      expect(listProjectsB.statusCode).toBe(200);
+      expect(listProjectsB.json<ProjectWithStats[]>()).toEqual([]);
+
+      const oldAssetAfterSwitch = await app.inject({ method: 'GET', url: savedAssetA.url });
+      expect(oldAssetAfterSwitch.statusCode).toBe(404);
+
+      const jsAfterSwitch = await app.inject({ method: 'GET', url: '/assets/bundle.js' });
+      expect(jsAfterSwitch.statusCode).toBe(200);
+      expect(jsAfterSwitch.headers['content-type']).toBe('application/javascript; charset=utf-8');
+
+      // Upload new asset in vaultB and serve dynamically
+      const svgPayload = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
+      const assetBRes = await app.inject({
+        method: 'POST',
+        url: '/api/assets',
+        payload: {
+          filename: 'beta.svg',
+          base64: Buffer.from(svgPayload, 'utf8').toString('base64'),
+          mime_type: 'image/svg+xml',
+        },
+      });
+      expect(assetBRes.statusCode).toBe(201);
+      const savedAssetB = assetBRes.json<SavedAsset>();
+
+      const fetchAssetBRes = await app.inject({ method: 'GET', url: savedAssetB.url });
+      expect(fetchAssetBRes.statusCode).toBe(200);
+      expect(fetchAssetBRes.headers['content-type']).toBe('image/svg+xml');
+      expect(fetchAssetBRes.body).toBe(svgPayload);
+
+      // Routine & ReminderScheduler resolve switched vaultB
+      const routinePutRes = await app.inject({
+        method: 'PUT',
+        url: '/api/dashboard/routine',
+        payload: { content: '08:00 Switched Vault Routine' },
+      });
+      expect(routinePutRes.statusCode).toBe(200);
+      expect(fs.existsSync(path.join(vaultB, 'daily-routine.md'))).toBe(true);
+      expect(fs.existsSync(path.join(vaultA, 'daily-routine.md'))).toBe(false);
+
+      const pastIso = new Date(Date.now() - 60_000).toISOString();
+      const dueTaskRes = await app.inject({
+        method: 'POST',
+        url: '/api/tasks',
+        payload: {
+          title: 'Vault B Reminder Task',
+          judul: 'To-do',
+          reminder_at: pastIso,
+        },
+      });
+      expect(dueTaskRes.statusCode).toBe(201);
+
+      const fired = await app.reminderScheduler.checkDueReminders();
+      expect(fired).toHaveLength(1);
+      expect(fired[0]?.title).toBe('Vault B Reminder Task');
+      expect(notifyCalls).toHaveLength(1);
+    } finally {
+      sse.close();
+    }
   });
 });

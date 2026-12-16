@@ -16,7 +16,7 @@ function walkFiles(dir: string, baseDir = dir): string[] {
 }
 
 const E2E_ARTIFACT_PATTERNS = [
-  /Test Project/i,
+  /Test Project [AB]/i,
   /Project Beta Renamed/i,
   /Alpha Task/i,
   /Beta Task/i,
@@ -40,7 +40,6 @@ test.describe('5. Clean Production Vault Verification', () => {
 
     const files = walkFiles(prodVault).sort();
     const requiredSkeleton = [
-      '.second-brain.json',
       '.trash/.gitkeep',
       'assets/.gitkeep',
       'notes/.gitkeep',

@@ -8,7 +8,13 @@ if (!process.env.SB_E2E_VAULT) {
   process.env.SB_E2E_VAULT = tempVaultDir;
 }
 
+if (!process.env.OWNBRAIN_CONFIG_PATH) {
+  const tempConfigDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ownbrain-e2e-config-'));
+  process.env.OWNBRAIN_CONFIG_PATH = path.join(tempConfigDir, 'config.json');
+}
+
 const vaultPath = process.env.SB_E2E_VAULT;
+const configPath = process.env.OWNBRAIN_CONFIG_PATH;
 
 export default defineConfig({
   testDir: './e2e',
@@ -38,5 +44,9 @@ export default defineConfig({
     timeout: 30_000,
     stdout: 'pipe',
     stderr: 'pipe',
+    env: {
+      ...process.env,
+      OWNBRAIN_CONFIG_PATH: configPath,
+    },
   },
 });

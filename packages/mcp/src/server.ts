@@ -232,6 +232,7 @@ export function createSecondBrainMcpServer(engine: IVaultEngine): McpServer {
       inputSchema: {
         title: NonEmptyString,
         judul: z.enum(TASK_JUDUL_VALUES).nullable().optional(),
+        status: z.enum(TASK_JUDUL_VALUES).nullable().optional(),
         priority: z.enum(PRIORITIES).nullable().optional(),
         due: z.string().nullable().optional(),
         due_end: z.string().nullable().optional(),
@@ -248,6 +249,7 @@ export function createSecondBrainMcpServer(engine: IVaultEngine): McpServer {
     async ({
       title,
       judul,
+      status,
       priority,
       due,
       due_end,
@@ -259,10 +261,11 @@ export function createSecondBrainMcpServer(engine: IVaultEngine): McpServer {
       tags,
       body,
     }) => {
+      const effectiveJudul = judul !== undefined ? judul : status;
       const created = await engine.createTask({
         title,
         ...pickDefined({
-          judul,
+          judul: effectiveJudul,
           priority,
           due,
           due_end,
@@ -289,6 +292,7 @@ export function createSecondBrainMcpServer(engine: IVaultEngine): McpServer {
         id: NonEmptyString,
         title: NonEmptyString.optional(),
         judul: z.enum(TASK_JUDUL_VALUES).nullable().optional(),
+        status: z.enum(TASK_JUDUL_VALUES).nullable().optional(),
         priority: z.enum(PRIORITIES).nullable().optional(),
         due: z.string().nullable().optional(),
         due_end: z.string().nullable().optional(),
@@ -306,6 +310,7 @@ export function createSecondBrainMcpServer(engine: IVaultEngine): McpServer {
       id,
       title,
       judul,
+      status,
       priority,
       due,
       due_end,
@@ -317,9 +322,10 @@ export function createSecondBrainMcpServer(engine: IVaultEngine): McpServer {
       tags,
       body,
     }) => {
+      const effectiveJudul = judul !== undefined ? judul : status;
       const patch = pickDefined({
         title,
-        judul,
+        judul: effectiveJudul,
         priority,
         due,
         due_end,

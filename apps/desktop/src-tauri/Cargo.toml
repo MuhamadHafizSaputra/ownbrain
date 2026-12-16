@@ -1,0 +1,23 @@
+[package]
+name = "ownbrain-desktop"
+version = "1.0.0"
+description = "OwnBrain local-first Markdown second brain desktop app"
+authors = ["Muhamad Hafiz Saputra"]
+license = "MIT"
+repository = "https://github.com/MuhamadHafizSaputra/ownbrain"
+edition = "2021"
+
+[lib]
+name = "ownbrain_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

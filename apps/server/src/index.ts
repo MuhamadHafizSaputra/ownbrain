@@ -5,6 +5,7 @@ import { buildServer, resolvePort, resolveVaultPath } from './app.js';
 export interface CliArgs {
   vaultPath?: string;
   port?: number;
+  webDistDir?: string;
 }
 
 export function parseCliArgs(argv: string[]): CliArgs {
@@ -34,6 +35,14 @@ export function parseCliArgs(argv: string[]): CliArgs {
       if (Number.isInteger(parsed) && parsed > 0 && parsed <= 65535) {
         result.port = parsed;
       }
+    } else if (arg === '--web-dist') {
+      const value = argv[i + 1];
+      if (value && !value.startsWith('-')) {
+        result.webDistDir = value;
+        i += 1;
+      }
+    } else if (arg.startsWith('--web-dist=')) {
+      result.webDistDir = arg.slice('--web-dist='.length);
     }
   }
 
@@ -44,8 +53,9 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
   const cli = parseCliArgs(argv);
   const vaultPath = resolveVaultPath(cli.vaultPath);
   const port = resolvePort(cli.port);
+  const webDistDir = cli.webDistDir?.trim() || process.env.WEB_DIST_DIR?.trim() || undefined;
 
-  const app = await buildServer({ vaultPath, port });
+  const app = await buildServer({ vaultPath, port, webDistDir });
   let closing = false;
 
   const shutdown = async (signal: string) => {

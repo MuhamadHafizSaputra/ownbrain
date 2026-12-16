@@ -37,6 +37,8 @@ export interface OpenSqliteOptions {
   foreignKeys?: boolean;
   /** Busy timeout in milliseconds when concurrent processes access the DB (default: 5000). */
   busyTimeoutMs?: number;
+  /** SQLite page cache size in KB (applied via negative PRAGMA cache_size, default: 4000). */
+  cacheSizeKb?: number;
 }
 
 /**
@@ -56,8 +58,10 @@ export function openSqliteDatabase(
   const wal = options.wal ?? true;
   const foreignKeys = options.foreignKeys ?? true;
   const busyTimeoutMs = options.busyTimeoutMs ?? 5000;
+  const cacheSizeKb = options.cacheSizeKb ?? 4000;
 
   raw.exec(`PRAGMA busy_timeout = ${Math.max(0, Math.floor(busyTimeoutMs))};`);
+  raw.exec(`PRAGMA cache_size = -${Math.max(256, Math.floor(cacheSizeKb))};`);
   if (!isMemory && wal) {
     raw.exec('PRAGMA journal_mode = WAL;');
     raw.exec('PRAGMA synchronous = NORMAL;');

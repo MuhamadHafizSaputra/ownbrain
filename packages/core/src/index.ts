@@ -7,3 +7,5 @@ export * from './trash.js';
 export * from './indexer.js';
 export * from './watcher.js';
 export * from './engine.js';
+export * from './config.js';
+export * from './demo-seed.js';

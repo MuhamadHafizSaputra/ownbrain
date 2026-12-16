@@ -4,23 +4,23 @@
 
 :root {
   color-scheme: dark;
-  /* Botanical Glass warm espresso palette */
-  --sb-surface: #19120C;
-  --sb-light: #FFF8F5;
-  --sb-sage: #A0D2AE;
-  --sb-cyan: #72D4EE;
-  --sb-terracotta: #FFB59C;
+  /* Notion Matte Dark palette */
+  --sb-surface: #191919;
+  --sb-light: #e8e8e8;
+  --sb-sage: #4dab9a;
+  --sb-cyan: #7cc4fa;
+  --sb-terracotta: #eb5757;
 
   /* Semantic surface & hairline aliases */
-  --sb-canvas: #19120C;
-  --sb-sidebar: #211A14;
-  --sb-container: #261E17;
-  --sb-hover: #302821;
-  --sb-elevated: #3C332C;
-  --sb-hairline: rgba(255, 248, 245, 0.15);
-  --sb-text: #FFF8F5;
-  --sb-muted: #DEC0B7;
-  --sb-accent: #72D4EE;
+  --sb-canvas: #191919;
+  --sb-sidebar: #202020;
+  --sb-container: #252525;
+  --sb-hover: #2c2c2c;
+  --sb-elevated: #262626;
+  --sb-hairline: #2f2f2f;
+  --sb-text: #e8e8e8;
+  --sb-muted: #9b9b9b;
+  --sb-accent: #2383e2;
 }
 
 * {
@@ -33,16 +33,15 @@ body,
   min-height: 100%;
   height: 100%;
   margin: 0;
-  background-color: var(--sb-surface);
-  color: var(--sb-light);
+  background-color: #191919;
+  color: var(--sb-text);
   font-family:
-    'Outfit',
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+    'JetBrains Mono',
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -50,14 +49,25 @@ body,
 /* Flat property row override keeping E2E locator compatibility */
 .sb-flat-prop {
   background-color: transparent;
-  transition: background-color 150ms ease-out;
+  transition: background-color 120ms ease-out;
 }
 
 .sb-flat-prop:hover {
-  background-color: rgba(255, 248, 245, 0.05);
+  background-color: rgba(255, 255, 255, 0.04);
 }
 
-/* Clean warm dark scrollbars */
+/* Off-screen layout/paint skipping for long lists and Kanban boards */
+.sb-card-vis {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
+.sb-row-vis {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+
+/* Clean Notion dark scrollbars */
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -68,113 +78,202 @@ body,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 248, 245, 0.16);
+  background: rgba(255, 255, 255, 0.14);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 248, 245, 0.28);
+  background: rgba(255, 255, 255, 0.24);
 }
 
-/* BlockNote dark theme harmonized with Botanical Glass warm espresso surfaces */
+/* BlockNote flat Notion matte dark theme */
 .bn-mantine[data-mantine-color-scheme='dark'] {
   --bn-colors-editor-background: transparent;
-  --bn-colors-editor-text: #FFF8F5;
-  --bn-colors-menu-background: rgba(38, 30, 23, 0.95);
-  --bn-colors-menu-text: #FFF8F5;
-  --bn-colors-tooltip-background: #302821;
-  --bn-colors-tooltip-text: #FFF8F5;
-  --bn-colors-hovered-background: rgba(255, 248, 245, 0.08);
-  --bn-colors-hovered-text: #FFF8F5;
-  --bn-colors-selected-background: rgba(160, 210, 174, 0.2);
-  --bn-colors-selected-text: #FFF8F5;
-  --bn-colors-disabled-background: #211A14;
-  --bn-colors-disabled-text: #A58B83;
-  --bn-colors-border: rgba(255, 248, 245, 0.15);
-  --bn-colors-side-menu: #A58B83;
-  --bn-border: 1px solid rgba(255, 248, 245, 0.15);
+  --bn-colors-editor-text: #e8e8e8;
+  --bn-colors-menu-background: #252525;
+  --bn-colors-menu-text: #e8e8e8;
+  --bn-colors-tooltip-background: #2c2c2c;
+  --bn-colors-tooltip-text: #e8e8e8;
+  --bn-colors-hovered-background: rgba(255, 255, 255, 0.06);
+  --bn-colors-hovered-text: #e8e8e8;
+  --bn-colors-selected-background: rgba(35, 131, 226, 0.25);
+  --bn-colors-selected-text: #ffffff;
+  --bn-colors-disabled-background: #202020;
+  --bn-colors-disabled-text: #6b6b6b;
+  --bn-colors-border: #2f2f2f;
+  --bn-colors-side-menu: #6b6b6b;
+  --bn-border: 1px solid #2f2f2f;
 }
 
 .sb-editor-shell {
-  border-color: rgba(255, 248, 245, 0.15);
-  background-color: rgba(25, 18, 12, 0.35);
+  border-color: #2f2f2f;
+  background-color: #191919;
+}
+
+.sb-editor-shell.sb-editor-shell-flat {
+  background-color: transparent;
+  border-color: transparent;
 }
 
 .sb-editor-shell .bn-editor {
-  padding-inline: 28px;
+  padding-inline: 24px;
   padding-block: 8px;
   background: transparent;
-  color: #FFF8F5;
+  color: #e8e8e8;
+  font-family:
+    'JetBrains Mono',
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
   min-height: inherit;
 }
 
 .sb-editor-shell .bn-block-content {
-  font-size: 14px;
-  line-height: 1.65;
-  color: #FFF8F5;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: #e8e8e8;
 }
 
-/* FullCalendar translucent Botanical Glass overrides */
+/* FullCalendar flat Notion dark overrides */
 .fc {
-  --fc-border-color: rgba(255, 248, 245, 0.15);
-  --fc-page-bg-color: transparent;
-  --fc-neutral-bg-color: rgba(25, 18, 12, 0.35);
-  --fc-neutral-text-color: #DEC0B7;
-  --fc-today-bg-color: rgba(114, 212, 238, 0.12);
-  --fc-event-bg-color: rgba(160, 210, 174, 0.2);
-  --fc-event-border-color: rgba(160, 210, 174, 0.55);
-  --fc-event-text-color: #FFF8F5;
-  --fc-button-bg-color: rgba(25, 18, 12, 0.45);
-  --fc-button-border-color: rgba(255, 248, 245, 0.2);
-  --fc-button-text-color: #FFF8F5;
-  --fc-button-hover-bg-color: rgba(255, 248, 245, 0.12);
-  --fc-button-hover-border-color: rgba(255, 248, 245, 0.3);
-  --fc-button-active-bg-color: rgba(114, 212, 238, 0.22);
-  --fc-button-active-border-color: rgba(114, 212, 238, 0.5);
-  --fc-list-event-hover-bg-color: rgba(255, 248, 245, 0.08);
+  --fc-border-color: #2f2f2f;
+  --fc-page-bg-color: #191919;
+  --fc-neutral-bg-color: #202020;
+  --fc-neutral-text-color: #9b9b9b;
+  --fc-today-bg-color: rgba(235, 87, 87, 0.05);
+  --fc-event-bg-color: #252525;
+  --fc-event-border-color: #363636;
+  --fc-event-text-color: #e8e8e8;
+  --fc-button-bg-color: transparent;
+  --fc-button-border-color: #2f2f2f;
+  --fc-button-text-color: #e8e8e8;
+  --fc-button-hover-bg-color: #2c2c2c;
+  --fc-button-hover-border-color: #3a3a3a;
+  --fc-button-active-bg-color: #2c2c2c;
+  --fc-button-active-border-color: #4a4a4a;
+  --fc-list-event-hover-bg-color: #252525;
 }
 
 .fc .fc-scrollgrid,
 .fc .fc-view-harness {
-  background-color: rgba(25, 18, 12, 0.35);
-  border-radius: 12px;
+  background-color: #191919;
+  border-radius: 4px;
   overflow: hidden;
 }
 
 .fc .fc-col-header-cell {
-  background-color: rgba(25, 18, 12, 0.45);
+  background-color: #202020;
+  padding-block: 4px;
 }
 
-.fc .fc-col-header-cell-cushion,
+.fc .fc-col-header-cell-cushion {
+  color: #9b9b9b;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.fc .fc-daygrid-day-top {
+  position: relative;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 6px 2px;
+}
+
 .fc .fc-daygrid-day-number {
-  color: rgba(255, 248, 245, 0.8);
-  font-size: 13px;
+  color: #9b9b9b;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  padding: 0;
+  line-height: 22px;
+  min-width: 22px;
+  text-align: center;
 }
 
 .fc .fc-day-today .fc-daygrid-day-number {
-  color: #72D4EE;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  background-color: #eb5757;
+  color: #ffffff;
   font-weight: 600;
 }
 
 .fc .fc-toolbar-title {
-  font-size: 1rem;
+  font-size: 15px;
   font-weight: 600;
-  color: #FFF8F5;
+  color: #e8e8e8;
   letter-spacing: -0.01em;
 }
 
 .fc .fc-event {
-  border-radius: 6px;
-  padding: 1px 4px;
-  backdrop-filter: blur(6px);
+  border-radius: 4px;
+  padding: 5px 7px;
+  margin-bottom: 3px;
+  background-color: #252525;
+  border: 1px solid #363636;
+  color: #e8e8e8;
+  white-space: normal;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out;
+}
+
+.fc-event.fc-event-dragging {
+  border-radius: 4px;
+  padding: 5px 7px;
+  background-color: #2a2a2a;
+  border: 1px solid #4a4a4a;
+  color: #e8e8e8;
+  white-space: normal;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+
+.fc .fc-event:hover {
+  background-color: #2c2c2c;
+  border-color: #464646;
+}
+
+.fc .fc-daygrid-event {
+  white-space: normal;
+  align-items: stretch;
+}
+
+.fc .fc-event-main,
+.fc-event.fc-event-dragging .fc-event-main {
+  color: #e8e8e8;
+  padding: 0;
+  overflow: hidden;
+  width: 100%;
+}
+
+.fc .fc-daygrid-day-events {
+  padding: 2px 4px 4px;
+}
+
+.fc .fc-daygrid-more-link {
+  color: #9b9b9b;
+  font-size: 11px;
+  font-weight: 500;
+  padding-inline: 4px;
+}
+
+.fc .fc-daygrid-more-link:hover {
+  color: #e8e8e8;
 }
 
 .fc .fc-button {
-  border-radius: 9999px;
-  font-size: 13px;
+  border-radius: 4px;
+  font-size: 12px;
   font-weight: 500;
-  transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  padding: 4px 10px;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, color 120ms ease-out;
   box-shadow: none !important;
 }
 

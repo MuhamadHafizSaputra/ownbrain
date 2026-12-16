@@ -23,7 +23,8 @@ export interface ReminderLogger {
 }
 
 export interface ReminderSchedulerOptions {
-  engine: IVaultEngine;
+  engine?: IVaultEngine;
+  getEngine?: () => IVaultEngine;
   onReminder: (event: VaultChangeEvent) => void;
   enableToast?: boolean;
   notifier?: ReminderNotifier;
@@ -34,7 +35,7 @@ export interface ReminderSchedulerOptions {
 export const DEFAULT_REMINDER_INTERVAL_MS = 30_000;
 
 export class ReminderScheduler {
-  private readonly engine: IVaultEngine;
+  private readonly resolveEngine: () => IVaultEngine;
   private readonly onReminder: (event: VaultChangeEvent) => void;
   private readonly enableToast: boolean;
   private readonly notifier: ReminderNotifier;
@@ -46,7 +47,14 @@ export class ReminderScheduler {
   private readonly processingIds = new Set<string>();
 
   constructor(options: ReminderSchedulerOptions) {
-    this.engine = options.engine;
+    if (options.getEngine) {
+      this.resolveEngine = options.getEngine;
+    } else if (options.engine) {
+      const fixedEngine = options.engine;
+      this.resolveEngine = () => fixedEngine;
+    } else {
+      throw new Error('ReminderScheduler requires either engine or getEngine');
+    }
     this.onReminder = options.onReminder;
     this.enableToast = options.enableToast ?? true;
     this.notifier = options.notifier ?? nodeNotifier;
@@ -79,7 +87,8 @@ export class ReminderScheduler {
     const firedTasks: TaskWithStats[] = [];
 
     try {
-      const dueTasks = this.engine.getDueReminders(nowIso);
+      const engine = this.resolveEngine();
+      const dueTasks = engine.getDueReminders(nowIso);
       for (const task of dueTasks) {
         if (task.reminder_sent || this.processingIds.has(task.id)) {
           continue;
@@ -103,7 +112,7 @@ export class ReminderScheduler {
             }
           }
 
-          const updatedTask = await this.engine.markReminderSent(task.id);
+          const updatedTask = await engine.markReminderSent(task.id);
           const event: VaultChangeEvent = {
             event: 'reminder',
             entity_type: 'task',

@@ -1,20 +1,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { findMarkdownByTitle, getTempVaultPath, waitForDiskFileContent } from './helpers';
+import {
+  findMarkdownByTitle,
+  getTempVaultPath,
+  navigateViaSidebar,
+  waitForDiskFileContent,
+} from './helpers';
 
 test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
   test('creates two projects, edits Project A properties & BlockNote body without affecting Project B, and verifies .md disk state', async ({
     page,
   }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Second Brain/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /OwnBrain/ })).toBeVisible();
 
     // Create Test Project A via UI
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
+    await navigateViaSidebar(page, 'Projects');
     await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'New Project' }).click();
+    await page
+      .locator('section[aria-label="Plan"]')
+      .getByRole('button', { name: 'New', exact: true })
+      .click();
     const titleInputA = page.getByPlaceholder('Project name...');
     await expect(titleInputA).toBeVisible();
 
@@ -50,12 +58,12 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     await propRow('Priority').getByRole('button').click();
     await page.getByRole('button', { name: 'High', exact: true }).last().click();
 
-    await propRow('Tag').getByRole('button').click();
+    await propRow('Tags').getByRole('button').click();
     await Promise.all([
       page.waitForResponse(
         (res) => res.url().includes('/api/projects/') && res.request().method() === 'PATCH',
       ),
-      page.getByRole('button', { name: 'Project', exact: true }).last().click(),
+      page.getByRole('button', { name: 'Work', exact: true }).last().click(),
     ]);
 
     // Edit BlockNote body inside the callout or editor
@@ -77,10 +85,13 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     ]);
 
     // Navigate back to Projects and create Test Project B
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
+    await navigateViaSidebar(page, 'Projects');
     await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'New Project' }).click();
+    await page
+      .locator('section[aria-label="Plan"]')
+      .getByRole('button', { name: 'New', exact: true })
+      .click();
     const titleInputB = page.getByPlaceholder('Project name...');
     await expect(titleInputB).toBeVisible();
     await expect.poll(() => fs.existsSync(untitledPath)).toBe(true);
@@ -98,7 +109,9 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     await expect.poll(() => fs.existsSync(untitledPath)).toBe(false);
 
     // Explicitly verify renaming an existing project renames its .md file and deletes the old file
+    await expect(titleInputB).toHaveValue('Test Project B');
     await titleInputB.fill('Project Beta Renamed');
+    await expect(titleInputB).toHaveValue('Project Beta Renamed');
     await Promise.all([
       page.waitForResponse(
         (res) => res.url().includes('/api/projects/') && res.request().method() === 'PATCH',
@@ -110,7 +123,7 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
     await expect.poll(() => fs.existsSync(projectBPath)).toBe(false);
 
     // Navigate back to Projects board and reopen Project Beta Renamed so React state is settled, then rename back
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
+    await navigateViaSidebar(page, 'Projects');
     await expect(page.getByText('Project Beta Renamed', { exact: true }).first()).toBeVisible();
     await page.getByText('Project Beta Renamed', { exact: true }).first().click();
     const titleInputBRenamed = page.getByPlaceholder('Project name...');
@@ -139,7 +152,7 @@ test.describe('1. Project Isolation & BlockNote Roundtrip', () => {
       (c) =>
         c.includes('status: In Progress') &&
         c.includes('priority: High') &&
-        c.includes('tags: Project') &&
+        c.includes('tags: Work') &&
         c.includes('> [!info] Project Description') &&
         c.includes('Alpha project architecture notes.'),
     );

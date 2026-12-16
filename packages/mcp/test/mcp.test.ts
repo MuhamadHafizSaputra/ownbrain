@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import {
   VaultEngine,
+  resolveDefaultVaultPath,
   type CalendarResponse,
   type NoteWithStats,
   type ProjectWithStats,
@@ -15,7 +16,6 @@ import {
 } from '@second-brain/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  DEFAULT_VAULT_PATH,
   createSecondBrainMcpServer,
   resolveVaultPath,
 } from '../src/index.js';
@@ -29,20 +29,37 @@ function parseToolJson<T>(result: Awaited<ReturnType<Client['callTool']>>): T {
 }
 
 describe('resolveVaultPath', () => {
-  it('resolves --vault CLI flag, env var, and default path in priority order', () => {
-    expect(
-      resolveVaultPath(['--vault', 'D:\\Custom\\Vault'], { VAULT_PATH: 'D:\\Env\\Vault' }),
-    ).toBe(path.resolve('D:\\Custom\\Vault'));
+  it('resolves --vault CLI flag, env var, user config, and default path in priority order', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-mcp-cfg-'));
+    const cfgFile = path.join(tmpDir, 'config.json');
+    try {
+      expect(
+        resolveVaultPath(['--vault', 'D:\\Custom\\Vault'], {
+          VAULT_PATH: 'D:\\Env\\Vault',
+          OWNBRAIN_CONFIG_PATH: cfgFile,
+        }),
+      ).toBe(path.resolve('D:\\Custom\\Vault'));
 
-    expect(
-      resolveVaultPath(['--vault=D:\\Inline\\Vault'], { VAULT_PATH: 'D:\\Env\\Vault' }),
-    ).toBe(path.resolve('D:\\Inline\\Vault'));
+      expect(
+        resolveVaultPath(['--vault=D:\\Inline\\Vault'], {
+          VAULT_PATH: 'D:\\Env\\Vault',
+          OWNBRAIN_CONFIG_PATH: cfgFile,
+        }),
+      ).toBe(path.resolve('D:\\Inline\\Vault'));
 
-    expect(resolveVaultPath([], { VAULT_PATH: 'D:\\Env\\Vault' })).toBe(
-      path.resolve('D:\\Env\\Vault'),
-    );
+      expect(
+        resolveVaultPath([], {
+          VAULT_PATH: 'D:\\Env\\Vault',
+          OWNBRAIN_CONFIG_PATH: cfgFile,
+        }),
+      ).toBe(path.resolve('D:\\Env\\Vault'));
 
-    expect(resolveVaultPath([], {})).toBe(DEFAULT_VAULT_PATH);
+      expect(resolveVaultPath([], { OWNBRAIN_CONFIG_PATH: cfgFile })).toBe(
+        resolveDefaultVaultPath({ env: { OWNBRAIN_CONFIG_PATH: cfgFile } }),
+      );
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });
 
@@ -399,7 +416,30 @@ describe('@second-brain/mcp integration', () => {
     );
     expect(notesAfterDelete).toHaveLength(0);
 
-    // 10. Error propagation on invalid ID
+    // 10. Verify status alias works in create_task and update_task
+    const statusTask = parseToolJson<TaskWithStats>(
+      await client.callTool({
+        name: 'create_task',
+        arguments: {
+          title: 'Status Alias MCP Task',
+          status: 'In Progress',
+        },
+      }),
+    );
+    expect(statusTask.judul).toBe('In Progress');
+
+    const statusUpdatedTask = parseToolJson<TaskWithStats>(
+      await client.callTool({
+        name: 'update_task',
+        arguments: {
+          id: statusTask.id,
+          status: 'Done',
+        },
+      }),
+    );
+    expect(statusUpdatedTask.judul).toBe('Done');
+
+    // 11. Error propagation on invalid ID
     const errorRes = await client.callTool({
       name: 'delete_item',
       arguments: { type: 'task', id: 'tsk_missing_999' },

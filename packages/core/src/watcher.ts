@@ -2,8 +2,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
 import type { EntityType, VaultChangeEvent } from './schema.js';
-import type { VaultIndexer } from './indexer.js';
-import { ENTITY_FOLDERS, normalizePath, sha256 } from './markdown.js';
+import type { ReconciledEntityRef, VaultIndexer } from './indexer.js';
+import {
+  ENTITY_FOLDERS,
+  normalizePath,
+  type ParsedMarkdownEntity,
+  sha256,
+} from './markdown.js';
+
+export type ExternalUpsertHook = (
+  absPath: string,
+  parsed: ParsedMarkdownEntity,
+  rawContent: string,
+  reconciled: ReconciledEntityRef[],
+) => void;
 
 interface SelfWriteEntry {
   hash: string;
@@ -16,6 +28,7 @@ export class VaultWatcher {
   readonly vaultPath: string;
   private readonly indexer: VaultIndexer;
   private readonly onEvent: (event: VaultChangeEvent) => void;
+  private readonly onExternalUpsert?: ExternalUpsertHook;
   private watcher: FSWatcher | null = null;
   private readonly selfWrites = new Map<string, SelfWriteEntry>();
   private readonly selfDeletes = new Map<string, number>();
@@ -24,10 +37,12 @@ export class VaultWatcher {
     vaultPath: string,
     indexer: VaultIndexer,
     onEvent: (event: VaultChangeEvent) => void,
+    onExternalUpsert?: ExternalUpsertHook,
   ) {
     this.vaultPath = path.resolve(vaultPath);
     this.indexer = indexer;
     this.onEvent = onEvent;
+    this.onExternalUpsert = onExternalUpsert;
   }
 
   recordSelfWrite(filePath: string, contentHash: string): void {
@@ -99,7 +114,18 @@ export class VaultWatcher {
     }
 
     try {
-      const parsed = this.indexer.upsertFile(absPath, content, this.inferEntityType(absPath));
+      const { parsed, reconciled } = this.indexer.upsertFileWithReconciled(
+        absPath,
+        content,
+        this.inferEntityType(absPath),
+      );
+      if (this.onExternalUpsert) {
+        try {
+          this.onExternalUpsert(absPath, parsed, content, reconciled);
+        } catch {
+          // Isolate enrichment failures so external upsert events still emit.
+        }
+      }
       this.onEvent({
         event: 'upsert',
         entity_type: parsed.type,
@@ -128,8 +154,8 @@ export class VaultWatcher {
       }
     }
 
-    const deleted = this.indexer.deleteByFilePath(absPath);
-    if (deleted) {
+    const deletedItems = this.indexer.deleteAllByFilePath(absPath);
+    for (const deleted of deletedItems) {
       this.onEvent({
         event: 'delete',
         entity_type: deleted.type,

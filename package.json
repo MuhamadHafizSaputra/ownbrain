@@ -1,8 +1,16 @@
 {
   "name": "second-brain",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Local-first Second Brain web app backed by plain Markdown files, disposable SQLite WAL index, and MCP",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MuhamadHafizSaputra/ownbrain.git"
+  },
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -14,7 +22,9 @@
     "test": "vitest run",
     "typecheck": "npm run typecheck --workspace=@second-brain/core && npm run typecheck --workspace=@second-brain/mcp && npm run typecheck --workspace=@second-brain/server && npm run typecheck --workspace=@second-brain/web",
     "test:e2e": "playwright test",
-    "import:appflowy": "tsx scripts/import-from-appflowy.ts"
+    "import:appflowy": "tsx scripts/import-from-appflowy.ts",
+    "seed:demo": "node scripts/seed-demo.mjs",
+    "desktop:prepare": "npm run build --workspace=@second-brain/core && npm run build --workspace=@second-brain/server && npm run build --workspace=@second-brain/web"
   },
   "devDependencies": {
     "@playwright/test": "^1.50.1",

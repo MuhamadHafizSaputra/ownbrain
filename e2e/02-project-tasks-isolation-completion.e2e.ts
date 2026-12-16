@@ -1,5 +1,12 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { dragWithPointer, saveNamedScreenshot } from './helpers';
+import {
+  dragWithPointer,
+  getTempVaultPath,
+  navigateViaSidebar,
+  saveNamedScreenshot,
+} from './helpers';
 
 test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion %', () => {
   test('isolates Project tasks between Project A and Project B, drags Kanban card, updates inline status, and verifies live Completion %', async ({
@@ -22,12 +29,12 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
       .filter({ has: page.locator('span', { hasText: /^To-do$/ }) })
       .first();
 
-    await todoColumn.getByRole('button', { name: 'New', exact: true }).click();
+    await todoColumn.getByRole('button', { name: 'New task', exact: true }).click();
     await todoColumn.getByPlaceholder('New project task...').fill('Alpha Task 1');
     await todoColumn.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(todoColumn.getByText('Alpha Task 1')).toBeVisible();
 
-    await todoColumn.getByRole('button', { name: 'New', exact: true }).click();
+    await todoColumn.getByRole('button', { name: 'New task', exact: true }).click();
     await todoColumn.getByPlaceholder('New project task...').fill('Alpha Task 2');
     await todoColumn.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(todoColumn.getByText('Alpha Task 2')).toBeVisible();
@@ -36,7 +43,7 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await expect(page.locator('span', { hasText: /^0%$/ }).first()).toBeVisible();
 
     // Open Test Project B and verify strict task isolation
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
+    await navigateViaSidebar(page, 'Projects');
     await page.getByText('Test Project B', { exact: true }).first().click();
     await expect(page.getByPlaceholder('Project name...')).toHaveValue('Test Project B');
 
@@ -49,13 +56,13 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
       .locator('div.flex.min-h-\\[260px\\]')
       .filter({ has: page.locator('span', { hasText: /^To-do$/ }) })
       .first();
-    await projBTodoCol.getByRole('button', { name: 'New', exact: true }).click();
+    await projBTodoCol.getByRole('button', { name: 'New task', exact: true }).click();
     await projBTodoCol.getByPlaceholder('New project task...').fill('Beta Task 1');
     await projBTodoCol.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(projBTodoCol.getByText('Beta Task 1')).toBeVisible();
 
     // Switch back to Test Project A and verify Beta Task 1 never leaks
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Projects/ }).click();
+    await navigateViaSidebar(page, 'Projects');
     await page.getByText('Test Project A', { exact: true }).first().click();
     await expect(projectTasksSection.getByText('Beta Task 1')).toHaveCount(0);
 
@@ -78,7 +85,7 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await saveNamedScreenshot(page, '03-project-side-peek.png');
 
     // D3b: Switch to Tasks table tab inside Project A and change Alpha Task 2 -> Done
-    await projectTasksSection.getByRole('button', { name: 'Tasks', exact: true }).click();
+    await projectTasksSection.getByRole('tab', { name: 'Tasks', exact: true }).click();
     const alpha2Row = projectTasksSection.locator('tbody tr', { hasText: 'Alpha Task 2' });
     await expect(alpha2Row).toBeVisible();
     await expect(projectTasksSection.getByText('Beta Task 1')).toHaveCount(0);
@@ -88,5 +95,123 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
 
     // Verify live green Completion % bar updates 50% -> 100%
     await expect(page.locator('span', { hasText: /^100%$/ }).first()).toBeVisible();
+  });
+
+  test('HYB-13: Kanban header + opens top inline composer, bordered + New task creates linked task, Escape cancels with 0 tasks', async ({
+    page,
+  }) => {
+    await page.goto('/#/projects');
+    await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+    await page.getByText('Test Project A', { exact: true }).first().click();
+    await expect(page.getByPlaceholder('Project name...')).toHaveValue('Test Project A');
+
+    const projectTasksSection = page.locator('section', {
+      has: page.getByRole('heading', { name: 'Project tasks' }),
+    });
+    const todoColumn = projectTasksSection
+      .locator('div.flex.min-h-\\[260px\\]')
+      .filter({ has: page.locator('span', { hasText: /^To-do$/ }) })
+      .first();
+
+    const tasksDir = path.join(getTempVaultPath(), 'tasks');
+    const countTasksOnDisk = () =>
+      fs.existsSync(tasksDir) ? fs.readdirSync(tasksDir).filter((f) => f.endsWith('.md')).length : 0;
+    const initialTaskCount = countTasksOnDisk();
+
+    // 1. Header '+' button has tooltip 'New task', opens inline composer at top, Escape creates 0 tasks
+    const headerAddBtn = todoColumn.getByTestId('kanban-header-add-To-do');
+    await expect(headerAddBtn).toBeVisible();
+    await expect(headerAddBtn).toHaveAttribute('title', 'New task');
+    await headerAddBtn.click();
+
+    const composerInput = todoColumn.getByPlaceholder('New project task...');
+    await expect(composerInput).toBeVisible();
+    await composerInput.fill('Cancelled Header Draft');
+    await composerInput.press('Escape');
+    await expect(composerInput).toHaveCount(0);
+    expect(countTasksOnDisk()).toBe(initialTaskCount);
+
+    // 2. Header '+' button creates a linked task at top composer
+    await headerAddBtn.click();
+    await expect(composerInput).toBeVisible();
+    await composerInput.fill('Header Quick Task');
+    await composerInput.press('Enter');
+    await expect(todoColumn.getByText('Header Quick Task')).toBeVisible();
+
+    const headerTaskPath = path.join(tasksDir, 'Header Quick Task.md');
+    await expect.poll(() => fs.existsSync(headerTaskPath)).toBe(true);
+    expect(fs.readFileSync(headerTaskPath, 'utf8')).toContain(
+      "'[[projects/Test Project A|Test Project A]]'",
+    );
+
+    // 3. Verify top composer opens ABOVE existing cards in the column
+    await headerAddBtn.click();
+    const topInputBox = await composerInput.boundingBox();
+    const existingCardBox = await todoColumn
+      .locator('div.cursor-pointer', { hasText: 'Header Quick Task' })
+      .first()
+      .boundingBox();
+    expect(topInputBox).not.toBeNull();
+    expect(existingCardBox).not.toBeNull();
+    expect(topInputBox!.y).toBeLessThan(existingCardBox!.y);
+    await composerInput.press('Escape');
+    await expect(composerInput).toHaveCount(0);
+
+    // 4. Bordered '+ New task' bottom button: Escape creates 0 tasks, Enter creates linked task
+    const bottomAddBtn = todoColumn.getByTestId('kanban-bottom-add-To-do');
+    await expect(bottomAddBtn).toBeVisible();
+    await expect(bottomAddBtn).toHaveText('New task');
+    await bottomAddBtn.click();
+    await composerInput.fill('Cancelled Bottom Draft');
+    await composerInput.press('Escape');
+    await expect(composerInput).toHaveCount(0);
+    expect(countTasksOnDisk()).toBe(initialTaskCount + 1);
+
+    await bottomAddBtn.click();
+    await composerInput.fill('Bottom Quick Task');
+    await composerInput.press('Enter');
+    await expect(todoColumn.getByText('Bottom Quick Task')).toBeVisible();
+
+    const bottomTaskPath = path.join(tasksDir, 'Bottom Quick Task.md');
+    await expect.poll(() => fs.existsSync(bottomTaskPath)).toBe(true);
+    expect(fs.readFileSync(bottomTaskPath, 'utf8')).toContain(
+      "'[[projects/Test Project A|Test Project A]]'",
+    );
+  });
+
+  test('HYB-14: InlineDatePicker local-time roundtrip displays 2026-12-10 10:00 without UTC shift and preserves 2026-12-10T10:00 on reopen', async ({
+    page,
+  }) => {
+    await page.goto('/#/projects');
+    await page.getByText('Test Project A', { exact: true }).first().click();
+    await expect(page.getByPlaceholder('Project name...')).toHaveValue('Test Project A');
+    await expect(page.locator('.sb-editor-shell .ProseMirror')).toBeVisible();
+
+    // Open Header Quick Task in Side-Peek (TaskDetailView)
+    const headerQuickCard = page.getByText('Header Quick Task', { exact: true }).first();
+    await headerQuickCard.scrollIntoViewIfNeeded();
+    await headerQuickCard.click();
+    const drawer = page.getByLabel('Side peek drawer');
+    await expect(drawer).toBeVisible();
+
+    const dueRow = drawer.getByTestId('prop-row-due');
+    await expect(dueRow).toBeVisible();
+
+    // Open Due datetime-local input and set 2026-12-10T10:00
+    await dueRow.getByRole('button').first().click();
+    const dtInput = dueRow.locator('input[type="datetime-local"]');
+    await expect(dtInput).toBeVisible();
+    await dtInput.fill('2026-12-10T10:00');
+    await dtInput.press('Enter');
+
+    // Display button must show exact local time without UTC shift
+    const dueDisplayBtn = dueRow.getByRole('button').first();
+    await expect(dueDisplayBtn).toHaveText('2026-12-10 10:00');
+
+    // Reopen picker and confirm input value stays 2026-12-10T10:00
+    await dueDisplayBtn.click();
+    await expect(dueRow.locator('input[type="datetime-local"]')).toHaveValue('2026-12-10T10:00');
+    await dueRow.locator('input[type="datetime-local"]').blur();
+    await drawer.getByRole('button', { name: 'Close drawer' }).click();
   });
 });

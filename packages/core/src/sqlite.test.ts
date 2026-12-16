@@ -76,4 +76,20 @@ describe('openSqliteDatabase (node:sqlite)', () => {
       db.close();
     }
   });
+
+  it('sets PRAGMA cache_size to -4000 by default and respects cacheSizeKb override', () => {
+    const defaultDb = openSqliteDatabase(':memory:');
+    try {
+      expect(defaultDb.pragma<number>('cache_size')).toBe(-4000);
+    } finally {
+      defaultDb.close();
+    }
+
+    const customDb = openSqliteDatabase(':memory:', { cacheSizeKb: 2048 });
+    try {
+      expect(customDb.pragma<number>('cache_size')).toBe(-2048);
+    } finally {
+      customDb.close();
+    }
+  });
 });

@@ -1,4 +1,5 @@
 import type {
+  BacklinkItem,
   CalendarQuery,
   CalendarResponse,
   CreateNoteInput,
@@ -15,6 +16,7 @@ import type {
   SprintFilter,
   SprintWithStats,
   SystemInfo,
+  SystemVaultConfig,
   TagConfig,
   TagEntityScope,
   TaskFilter,
@@ -26,6 +28,14 @@ import type {
   UpdateTaskInput,
   VaultChangeEvent,
 } from '@second-brain/core';
+
+export type VaultConfigResponse = SystemVaultConfig;
+
+export interface SwitchVaultInput {
+  vault_path?: string;
+  create_if_missing?: boolean;
+  seed_demo?: boolean;
+}
 
 export class ApiError extends Error {
   readonly status: number;
@@ -89,6 +99,20 @@ export const api = {
   getSystemInfo(): Promise<SystemInfo> {
     return request<SystemInfo>('/api/system/info');
   },
+  getVaultConfig(): Promise<VaultConfigResponse> {
+    return request<VaultConfigResponse>('/api/system/vault');
+  },
+  switchVault(input: SwitchVaultInput): Promise<VaultConfigResponse> {
+    return request<VaultConfigResponse>('/api/system/vault', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  },
+  browseFolder(): Promise<{ path: string | null; cancelled: boolean }> {
+    return request<{ path: string | null; cancelled: boolean }>('/api/system/browse-folder', {
+      method: 'POST',
+    });
+  },
   rebuildIndex(): Promise<{ indexed: number; duration_ms: number }> {
     return request<{ indexed: number; duration_ms: number }>('/api/system/rebuild', {
       method: 'POST',
@@ -99,9 +123,9 @@ export const api = {
   },
 
   // Projects
-  listProjects(filter?: ProjectFilter): Promise<ProjectWithStats[]> {
+  listProjects(filter?: ProjectFilter & { include_body?: boolean }): Promise<ProjectWithStats[]> {
     return request<ProjectWithStats[]>(
-      `/api/projects${buildQuery(filter as Record<string, string | undefined>)}`,
+      `/api/projects${buildQuery(filter as Record<string, string | number | boolean | null | undefined>)}`,
     );
   },
   getProject(id: string): Promise<ProjectWithStats> {
@@ -126,9 +150,9 @@ export const api = {
   },
 
   // Tasks
-  listTasks(filter?: TaskFilter): Promise<TaskWithStats[]> {
+  listTasks(filter?: TaskFilter & { include_body?: boolean }): Promise<TaskWithStats[]> {
     return request<TaskWithStats[]>(
-      `/api/tasks${buildQuery(filter as Record<string, string | boolean | null | undefined>)}`,
+      `/api/tasks${buildQuery(filter as Record<string, string | number | boolean | null | undefined>)}`,
     );
   },
   getTask(id: string): Promise<TaskWithStats> {
@@ -159,11 +183,22 @@ export const api = {
   },
 
   // Dashboard & Calendar
-  getTodayTasks(date?: string): Promise<TaskWithStats[]> {
-    return request<TaskWithStats[]>(`/api/dashboard/today${buildQuery({ date })}`);
+  getTodayTasks(date?: string, includeBody?: boolean): Promise<TaskWithStats[]> {
+    return request<TaskWithStats[]>(
+      `/api/dashboard/today${buildQuery({ date, include_body: includeBody })}`,
+    );
   },
   getDashboardSprints(): Promise<SprintWithStats[]> {
     return request<SprintWithStats[]>('/api/dashboard/sprints');
+  },
+  getDailyRoutine(): Promise<{ content: string; updated_at: string | null }> {
+    return request<{ content: string; updated_at: string | null }>('/api/dashboard/routine');
+  },
+  saveDailyRoutine(content: string): Promise<{ content: string; updated_at: string }> {
+    return request<{ content: string; updated_at: string }>('/api/dashboard/routine', {
+      method: 'PUT',
+      body: JSON.stringify({ content }),
+    });
   },
   getCalendar(query?: CalendarQuery): Promise<CalendarResponse> {
     return request<CalendarResponse>(
@@ -172,9 +207,9 @@ export const api = {
   },
 
   // Notes
-  listNotes(filter?: NoteFilter): Promise<NoteWithStats[]> {
+  listNotes(filter?: NoteFilter & { include_body?: boolean }): Promise<NoteWithStats[]> {
     return request<NoteWithStats[]>(
-      `/api/notes${buildQuery(filter as Record<string, string | undefined>)}`,
+      `/api/notes${buildQuery(filter as Record<string, string | number | boolean | null | undefined>)}`,
     );
   },
   getNote(id: string): Promise<NoteWithStats> {
@@ -199,9 +234,9 @@ export const api = {
   },
 
   // Sprints
-  listSprints(filter?: SprintFilter): Promise<SprintWithStats[]> {
+  listSprints(filter?: SprintFilter & { include_body?: boolean }): Promise<SprintWithStats[]> {
     return request<SprintWithStats[]>(
-      `/api/sprints${buildQuery(filter as Record<string, string | undefined>)}`,
+      `/api/sprints${buildQuery(filter as Record<string, string | number | boolean | null | undefined>)}`,
     );
   },
   getSprint(id: string): Promise<SprintWithStats> {
@@ -228,6 +263,11 @@ export const api = {
   // Search
   searchVault(query: string, limit = 30): Promise<SearchResult[]> {
     return request<SearchResult[]>(`/api/search${buildQuery({ q: query, limit })}`);
+  },
+
+  // Backlinks
+  getBacklinks(type: EntityType, id: string): Promise<BacklinkItem[]> {
+    return request<BacklinkItem[]>(`/api/backlinks/${type}/${encodeURIComponent(id)}`);
   },
 
   // Tags

@@ -255,6 +255,197 @@ export function parseWikilink(value: string): { target: string; alias: string | 
   return { target, alias };
 }
 
+export function formatEntityWikilink(
+  folder: string,
+  filePath: string,
+  title: string,
+): string {
+  const stem = path.basename(filePath, path.extname(filePath));
+  return `[[${folder}/${stem}|${title}]]`;
+}
+
+export interface ExtractedBodyWikilink {
+  raw: string;
+  target: string;
+  alias: string | null;
+  snippet: string;
+}
+
+function maskInlineCodeSpans(line: string): string {
+  if (!line.includes('`')) {
+    return line;
+  }
+  const chars = line.split('');
+  let i = 0;
+  while (i < line.length) {
+    if (line[i] !== '`') {
+      i += 1;
+      continue;
+    }
+    // Skip backslash-escaped backtick outside code spans.
+    if (i > 0 && line[i - 1] === '\\') {
+      let slashCount = 0;
+      for (let s = i - 1; s >= 0 && line[s] === '\\'; s -= 1) {
+        slashCount += 1;
+      }
+      if (slashCount % 2 === 1) {
+        i += 1;
+        continue;
+      }
+    }
+
+    let openEnd = i;
+    while (openEnd < line.length && line[openEnd] === '`') {
+      openEnd += 1;
+    }
+    const tickCount = openEnd - i;
+
+    let search = openEnd;
+    let closeStart = -1;
+    while (search < line.length) {
+      if (line[search] !== '`') {
+        search += 1;
+        continue;
+      }
+      let closeEnd = search;
+      while (closeEnd < line.length && line[closeEnd] === '`') {
+        closeEnd += 1;
+      }
+      if (closeEnd - search === tickCount) {
+        closeStart = search;
+        break;
+      }
+      search = closeEnd;
+    }
+
+    if (closeStart !== -1) {
+      const closeEnd = closeStart + tickCount;
+      for (let k = i; k < closeEnd; k += 1) {
+        chars[k] = ' ';
+      }
+      i = closeEnd;
+    } else {
+      i = openEnd;
+    }
+  }
+  return chars.join('');
+}
+
+function buildWikilinkContextSnippet(
+  line: string,
+  matchStart: number,
+  matchEnd: number,
+  maxLength = 120,
+): string {
+  const normalized = line.replace(/[\r\n\t]/g, ' ');
+  const leadingWs = normalized.length - normalized.trimStart().length;
+  const trimmed = normalized.trim();
+  if (!trimmed) {
+    return '';
+  }
+  if (trimmed.length <= maxLength) {
+    return trimmed;
+  }
+
+  const mStart = Math.max(0, matchStart - leadingWs);
+  const mEnd = Math.min(trimmed.length, Math.max(mStart, matchEnd - leadingWs));
+  const matchLen = mEnd - mStart;
+
+  if (matchLen >= maxLength) {
+    return `${trimmed.slice(mStart, mStart + Math.max(1, maxLength - 3)).trimEnd()}...`;
+  }
+
+  const extra = Math.max(0, maxLength - matchLen - 6);
+  const half = Math.floor(extra / 2);
+  let start = Math.max(0, mStart - half);
+  let end = Math.min(trimmed.length, mEnd + (extra - (mStart - start)));
+
+  if (start === 0) {
+    end = Math.min(trimmed.length, maxLength - 3);
+  } else if (end === trimmed.length) {
+    start = Math.max(0, trimmed.length - (maxLength - 3));
+  }
+
+  const prefix = start > 0 ? '...' : '';
+  const suffix = end < trimmed.length ? '...' : '';
+  const excerpt = trimmed.slice(start, end).trim();
+  return `${prefix}${excerpt}${suffix}`;
+}
+
+export function extractBodyWikilinks(body: string): ExtractedBodyWikilink[] {
+  if (!body || !body.includes('[[')) {
+    return [];
+  }
+
+  const results: ExtractedBodyWikilink[] = [];
+  const lines = body.split(/\r?\n/);
+  let inFence: { char: '`' | '~'; length: number } | null = null;
+  const wikilinkRegex = /\[\[([^\]|\n]+?)(?:\|([^\]\n]+?))?\]\]/g;
+
+  for (const line of lines) {
+    if (inFence) {
+      const closeMatch = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line);
+      if (
+        closeMatch &&
+        closeMatch[1][0] === inFence.char &&
+        closeMatch[1].length >= inFence.length
+      ) {
+        inFence = null;
+      }
+      continue;
+    }
+
+    const openMatch = /^[ \t]*(`{3,}|~{3,})(.*)$/.exec(line);
+    if (openMatch) {
+      const fenceToken = openMatch[1];
+      const fenceChar = fenceToken[0] as '`' | '~';
+      const infoString = openMatch[2] ?? '';
+      // CommonMark: backtick code fences cannot have backticks in the info string.
+      if (fenceChar === '~' || !infoString.includes('`')) {
+        inFence = { char: fenceChar, length: fenceToken.length };
+        continue;
+      }
+    }
+
+    if (!line.includes('[[')) {
+      continue;
+    }
+
+    const maskedLine = maskInlineCodeSpans(line);
+    wikilinkRegex.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = wikilinkRegex.exec(maskedLine)) !== null) {
+      const idx = match.index;
+      if (idx > 0 && line[idx - 1] === '!') {
+        continue;
+      }
+      const target = match[1].trim();
+      if (!target) {
+        continue;
+      }
+      const aliasRaw = match[2];
+      const alias = aliasRaw !== undefined ? aliasRaw.trim() || null : null;
+      const snippet = buildWikilinkContextSnippet(line, idx, idx + match[0].length);
+      results.push({
+        raw: match[0],
+        target,
+        alias,
+        snippet,
+      });
+    }
+  }
+
+  return results;
+}
+
+export function hasFrontmatterBlock(rawContent: string): boolean {
+  const normalized = rawContent.replace(/^\uFEFF/, '');
+  return (
+    /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.test(normalized) ||
+    /^---[ \t]*\r?\n---[ \t]*(?:\r?\n|$)/.test(normalized)
+  );
+}
+
 export function defaultBodyForType(type: EntityType): string {
   switch (type) {
     case 'project':
@@ -372,6 +563,15 @@ export function parseMarkdownEntity(
   if ('due_end' in raw) raw.due_end = normalizeYamlDate(raw.due_end, 'flexible');
   if ('reminder_at' in raw) raw.reminder_at = normalizeYamlDate(raw.reminder_at, 'datetime');
 
+  // Support backward-compatible `status` frontmatter alias when `judul` is omitted.
+  if (
+    inferredType === 'task' &&
+    !Object.prototype.hasOwnProperty.call(raw, 'judul') &&
+    Object.prototype.hasOwnProperty.call(raw, 'status')
+  ) {
+    raw.judul = raw.status === '' || raw.status === null ? null : raw.status;
+  }
+
   // Preserve explicit null/blank judul for rollup calculations; only omitted judul defaults to 'To-do'.
   if (inferredType === 'task' && Object.prototype.hasOwnProperty.call(raw, 'judul')) {
     if (raw.judul === '' || raw.judul === null) {
@@ -462,8 +662,11 @@ function orderedFrontmatter(frontmatter: EntityFrontmatter): Record<string, unkn
         reminder_at: frontmatter.reminder_at,
         reminder_sent: frontmatter.reminder_sent,
         project_id: frontmatter.project_id,
+        project: frontmatter.project,
         sprint_id: frontmatter.sprint_id,
+        sprint: frontmatter.sprint,
         parent_task_id: frontmatter.parent_task_id,
+        parent_task: frontmatter.parent_task,
         tags: frontmatter.tags,
         created_at: frontmatter.created_at,
         updated_at: frontmatter.updated_at,
@@ -486,6 +689,7 @@ function orderedFrontmatter(frontmatter: EntityFrontmatter): Record<string, unkn
         title: frontmatter.title,
         tags: frontmatter.tags,
         project_ids: frontmatter.project_ids,
+        projects: frontmatter.projects,
         created_at: frontmatter.created_at,
         updated_at: frontmatter.updated_at,
       };

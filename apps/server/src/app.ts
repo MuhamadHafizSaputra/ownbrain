@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import type { ServerResponse } from 'node:http';
 import path from 'node:path';
@@ -13,8 +14,14 @@ import {
   CreateProjectInputSchema,
   CreateSprintInputSchema,
   CreateTaskInputSchema,
+  ENTITY_TYPES,
   PRIORITIES,
   PROJECT_STATUSES,
+  readUserVaultConfig,
+  recordRecentVault,
+  resolveDefaultVaultPath,
+  resolveUserConfigPath,
+  seedDemoVault,
   SPRINT_STATUSES,
   TAG_SCOPES,
   TASK_JUDUL_VALUES,
@@ -27,12 +34,12 @@ import {
   type NoteFilter,
   type ProjectFilter,
   type SprintFilter,
+  type SystemVaultConfig,
   type TaskFilter,
   type VaultChangeEvent,
 } from '@second-brain/core';
 import { ReminderScheduler, type ReminderNotifier } from './reminders.js';
 
-export const DEFAULT_VAULT_PATH = 'D:\\Second-Brain\\vault';
 export const DEFAULT_PORT = 4747;
 
 export interface BuildServerOptions {
@@ -44,6 +51,7 @@ export interface BuildServerOptions {
   watch?: boolean;
   webDistDir?: string;
   engine?: IVaultEngine;
+  persistVaultConfig?: boolean;
 }
 
 declare module 'fastify' {
@@ -59,6 +67,7 @@ const ProjectQuerySchema = z.object({
   tag: z.string().min(1).optional(),
   priority: z.enum(PRIORITIES).optional(),
   search: z.string().optional(),
+  include_body: z.enum(['true', 'false']).optional(),
 });
 
 const TaskQuerySchema = z.object({
@@ -72,17 +81,20 @@ const TaskQuerySchema = z.object({
   due_to: z.string().min(1).optional(),
   has_due: z.enum(['true', 'false']).optional(),
   search: z.string().optional(),
+  include_body: z.enum(['true', 'false']).optional(),
 });
 
 const NoteQuerySchema = z.object({
   tag: z.string().min(1).optional(),
   project_id: z.string().min(1).optional(),
   search: z.string().optional(),
+  include_body: z.enum(['true', 'false']).optional(),
 });
 
 const SprintQuerySchema = z.object({
   sprint_status: z.enum(SPRINT_STATUSES).optional(),
   search: z.string().optional(),
+  include_body: z.enum(['true', 'false']).optional(),
 });
 
 const CalendarQuerySchema = z.object({
@@ -112,9 +124,168 @@ const Base64AssetBodySchema = z.object({
   mime_type: z.string().min(1).optional(),
 });
 
+const SwitchVaultBodySchema = z.object({
+  vault_path: z.string().trim().min(1).optional(),
+  create_if_missing: z.boolean().default(true),
+  seed_demo: z.boolean().default(false),
+});
+
+const ASSET_MIME_TYPES: Record<string, string> = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json',
+};
+
+function getAssetContentType(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  return ASSET_MIME_TYPES[ext] ?? 'application/octet-stream';
+}
+
+function resolveSafeAssetRelativePath(
+  rawWildcard: string,
+): { ok: true; relPath: string } | { ok: false; statusCode: 400 | 404; error: string } {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rawWildcard);
+  } catch {
+    return { ok: false, statusCode: 400, error: 'Invalid asset path' };
+  }
+
+  if (decoded.includes('\0') || decoded.includes('\\')) {
+    return { ok: false, statusCode: 400, error: 'Invalid asset path' };
+  }
+
+  const trimmed = decoded.replace(/^\/+/, '');
+  if (!trimmed) {
+    return { ok: false, statusCode: 404, error: 'Asset not found' };
+  }
+
+  const segments = trimmed.split('/');
+  if (segments.some((seg) => seg === '..' || seg === '.')) {
+    return { ok: false, statusCode: 400, error: 'Invalid asset path' };
+  }
+
+  return { ok: true, relPath: trimmed };
+}
+
+function resolveSafeFileUnderRoot(rootDir: string, relPath: string): string | null {
+  const resolvedRoot = path.resolve(rootDir);
+  const candidate = path.resolve(resolvedRoot, relPath);
+  if (!candidate.startsWith(`${resolvedRoot}${path.sep}`)) {
+    return null;
+  }
+  try {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function validateTargetVaultPath(rawVaultPath: string): string {
+  if (rawVaultPath.includes('\0')) {
+    throw Object.assign(new Error('Invalid vault_path'), { statusCode: 400 });
+  }
+  const segments = rawVaultPath.split(/[\\/]/);
+  if (segments.some((seg) => seg === '..')) {
+    throw Object.assign(new Error('Invalid vault_path: path traversal is not allowed'), {
+      statusCode: 400,
+    });
+  }
+  return path.resolve(rawVaultPath);
+}
+
+function isSamePath(a: string, b: string): boolean {
+  const resolvedA = path.resolve(a);
+  const resolvedB = path.resolve(b);
+  return process.platform === 'win32'
+    ? resolvedA.toLowerCase() === resolvedB.toLowerCase()
+    : resolvedA === resolvedB;
+}
+
+async function browseWindowsFolder(): Promise<{ path: string | null; cancelled: boolean }> {
+  const psScript = [
+    'Add-Type -AssemblyName System.Windows.Forms',
+    '$owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }',
+    '$dialog = New-Object System.Windows.Forms.FolderBrowserDialog',
+    "$dialog.Description = 'Select OwnBrain Markdown Vault Folder'",
+    '$dialog.ShowNewFolderButton = $true',
+    'try {',
+    '  if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {',
+    '    Write-Output $dialog.SelectedPath',
+    '  }',
+    '} finally {',
+    '  $dialog.Dispose()',
+    '  $owner.Dispose()',
+    '}',
+  ].join('\n');
+
+  return new Promise((resolve, reject) => {
+    const child = spawn(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-STA', '-WindowStyle', 'Hidden', '-Command', psScript],
+      { windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+
+    const timer = setTimeout(() => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      child.kill();
+      reject(new Error('Folder browser dialog timed out after 120s'));
+    }, 120_000);
+    timer.unref?.();
+
+    child.stdout.on('data', (chunk: Buffer | string) => {
+      stdout += chunk.toString();
+    });
+    child.stderr.on('data', (chunk: Buffer | string) => {
+      stderr += chunk.toString();
+    });
+
+    child.on('error', (err) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
+    });
+
+    child.on('close', (code) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      if (code !== 0) {
+        reject(new Error(`Folder browser failed (exit ${code}): ${stderr.trim()}`));
+        return;
+      }
+      const trimmed = stdout.trim();
+      resolve({ path: trimmed || null, cancelled: !trimmed });
+    });
+  });
+}
+
 export function resolveVaultPath(explicitPath?: string): string {
-  const candidate = explicitPath?.trim() || process.env.VAULT_PATH?.trim() || DEFAULT_VAULT_PATH;
-  return path.resolve(candidate);
+  return resolveDefaultVaultPath({ explicitPath });
 }
 
 export function resolvePort(explicitPort?: number): number {
@@ -206,19 +377,19 @@ function mapErrorResponse(err: unknown): { statusCode: number; payload: { error:
 }
 
 export async function buildServer(options: BuildServerOptions = {}): Promise<FastifyInstance> {
-  const vaultPath = resolveVaultPath(options.vaultPath);
+  let activeVaultPath = resolveVaultPath(options.vaultPath);
   const port = resolvePort(options.port);
-  const assetsDir = path.join(vaultPath, 'assets');
-  fs.mkdirSync(assetsDir, { recursive: true });
+  const shouldPersistVaultConfig = options.persistVaultConfig ?? options.engine === undefined;
+  fs.mkdirSync(path.join(activeVaultPath, 'assets'), { recursive: true });
 
-  const engine: IVaultEngine =
+  let activeEngine: IVaultEngine =
     options.engine ??
     new VaultEngine({
-      vaultPath,
+      vaultPath: activeVaultPath,
       port,
       watch: options.watch ?? true,
     });
-  await engine.init();
+  await activeEngine.init();
 
   const app = Fastify({
     logger: false,
@@ -256,19 +427,59 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   }, 20_000);
   keepaliveTimer.unref?.();
 
-  const unsubscribeVault = engine.onVaultChange((event) => {
+  let unsubscribeVault = activeEngine.onVaultChange((event) => {
     broadcastEvent(event);
   });
 
+  let switchPromise: Promise<void> | null = null;
+  const runWithSwitchLock = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const previous = switchPromise;
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    switchPromise = current;
+    if (previous) {
+      await previous.catch(() => {});
+    }
+    try {
+      return await fn();
+    } finally {
+      if (switchPromise === current) {
+        switchPromise = null;
+      }
+      release();
+    }
+  };
+
+  const buildSystemVaultConfig = (): SystemVaultConfig => {
+    const info = activeEngine.getSystemInfo();
+    const isEmpty =
+      info.counts.projects + info.counts.tasks + info.counts.notes + info.counts.sprints === 0;
+    return {
+      vault_path: activeVaultPath,
+      recent_vaults: readUserVaultConfig().recentVaults,
+      config_path: resolveUserConfigPath(),
+      is_empty: isEmpty,
+      system_info: {
+        ...info,
+        port,
+      },
+    };
+  };
+
   const reminderScheduler = new ReminderScheduler({
-    engine,
+    getEngine: () => activeEngine,
     onReminder: broadcastEvent,
     enableToast: options.enableToast ?? true,
     notifier: options.notifier,
     intervalMs: options.reminderIntervalMs,
   });
 
-  app.decorate('engine', engine);
+  Object.defineProperty(app, 'engine', {
+    get: () => activeEngine,
+    configurable: true,
+  });
   app.decorate('reminderScheduler', reminderScheduler);
   app.decorate('broadcastEvent', broadcastEvent);
 
@@ -279,7 +490,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   await app.register(cors, {
     origin: true,
-    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
   });
 
   await app.register(multipart, {
@@ -289,16 +500,27 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     },
   });
 
-  const webDistDir = options.webDistDir ?? resolveDefaultWebDistDir();
+  const webDistDir = path.resolve(
+    options.webDistDir?.trim() || process.env.WEB_DIST_DIR?.trim() || resolveDefaultWebDistDir(),
+  );
   const hasWebDist = fs.existsSync(path.join(webDistDir, 'index.html'));
-  const webAssetsDir = path.join(webDistDir, 'assets');
-  const assetRoots =
-    hasWebDist && fs.existsSync(webAssetsDir) ? [assetsDir, webAssetsDir] : assetsDir;
 
-  await app.register(fastifyStatic, {
-    root: assetRoots,
-    prefix: '/assets/',
-    decorateReply: false,
+  app.get<{ Params: { '*': string } }>('/assets/*', async (request, reply) => {
+    const parsed = resolveSafeAssetRelativePath(request.params['*'] ?? '');
+    if (!parsed.ok) {
+      return reply.code(parsed.statusCode).send({ error: parsed.error });
+    }
+
+    const vaultAsset = resolveSafeFileUnderRoot(path.join(activeVaultPath, 'assets'), parsed.relPath);
+    const targetFile =
+      vaultAsset ?? resolveSafeFileUnderRoot(path.join(webDistDir, 'assets'), parsed.relPath);
+    if (!targetFile) {
+      return reply.code(404).send({ error: 'Asset not found' });
+    }
+
+    return reply
+      .header('Content-Type', getAssetContentType(targetFile))
+      .send(fs.createReadStream(targetFile));
   });
 
   if (hasWebDist) {
@@ -343,23 +565,128 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   // System endpoints
   app.get('/api/system/info', async () => {
-    const info = engine.getSystemInfo();
+    const info = activeEngine.getSystemInfo();
     return {
       ...info,
       port,
     };
   });
 
+  app.get('/api/system/vault', async () => {
+    return buildSystemVaultConfig();
+  });
+
+  app.post('/api/system/vault', async (request) => {
+    const body = SwitchVaultBodySchema.parse(request.body ?? {});
+    return runWithSwitchLock(async () => {
+      const targetPath = body.vault_path
+        ? validateTargetVaultPath(body.vault_path)
+        : activeVaultPath;
+
+      if (fs.existsSync(targetPath)) {
+        if (!fs.statSync(targetPath).isDirectory()) {
+          throw Object.assign(new Error(`vault_path exists and is not a directory: ${targetPath}`), {
+            statusCode: 400,
+          });
+        }
+      } else if (!body.create_if_missing) {
+        throw Object.assign(new Error(`Vault directory does not exist: ${targetPath}`), {
+          statusCode: 400,
+        });
+      } else {
+        fs.mkdirSync(targetPath, { recursive: true });
+      }
+
+      if (!isSamePath(targetPath, activeVaultPath)) {
+        const nextEngine = new VaultEngine({
+          vaultPath: targetPath,
+          port,
+          watch: options.watch ?? true,
+        });
+        await nextEngine.init();
+
+        if (body.seed_demo) {
+          const targetInfo = nextEngine.getSystemInfo();
+          const entityCount =
+            targetInfo.counts.projects +
+            targetInfo.counts.tasks +
+            targetInfo.counts.notes +
+            targetInfo.counts.sprints;
+          if (entityCount > 0) {
+            await nextEngine.close();
+            throw Object.assign(new Error('Cannot seed demo data into a non-empty vault'), {
+              statusCode: 400,
+            });
+          }
+        }
+
+        fs.mkdirSync(path.join(targetPath, 'assets'), { recursive: true });
+
+        const prevEngine = activeEngine;
+        const prevUnsubscribe = unsubscribeVault;
+        prevUnsubscribe();
+
+        activeVaultPath = targetPath;
+        activeEngine = nextEngine;
+        unsubscribeVault = activeEngine.onVaultChange((event) => {
+          broadcastEvent(event);
+        });
+
+        await prevEngine.close();
+      } else {
+        if (body.seed_demo) {
+          const currentInfo = activeEngine.getSystemInfo();
+          const entityCount =
+            currentInfo.counts.projects +
+            currentInfo.counts.tasks +
+            currentInfo.counts.notes +
+            currentInfo.counts.sprints;
+          if (entityCount > 0) {
+            throw Object.assign(new Error('Cannot seed demo data into a non-empty vault'), {
+              statusCode: 400,
+            });
+          }
+        }
+        fs.mkdirSync(path.join(activeVaultPath, 'assets'), { recursive: true });
+      }
+
+      if (body.seed_demo) {
+        await seedDemoVault(activeVaultPath);
+        await activeEngine.rebuildIndex();
+      }
+
+      if (shouldPersistVaultConfig) {
+        recordRecentVault(activeVaultPath);
+      }
+
+      broadcastEvent({
+        event: 'switched',
+        entity_type: 'vault',
+        source: 'system',
+        timestamp: new Date().toISOString(),
+      });
+
+      return buildSystemVaultConfig();
+    });
+  });
+
+  app.post('/api/system/browse-folder', async (_request, reply) => {
+    if (process.platform !== 'win32') {
+      return reply.code(501).send({ error: 'Folder picker is only supported on Windows' });
+    }
+    return browseWindowsFolder();
+  });
+
   app.post('/api/system/rebuild', async () => {
-    return engine.rebuildIndex();
+    return activeEngine.rebuildIndex();
   });
 
   app.get('/api/system/backup', async (_request, reply) => {
-    const buffer = buildVaultBackupBuffer(vaultPath);
+    const buffer = buildVaultBackupBuffer(activeVaultPath);
     const stamp = new Date().toISOString().slice(0, 10);
     return reply
       .header('Content-Type', 'application/zip')
-      .header('Content-Disposition', `attachment; filename="second-brain-backup-${stamp}.zip"`)
+      .header('Content-Disposition', `attachment; filename="ownbrain-backup-${stamp}.zip"`)
       .send(buffer);
   });
 
@@ -371,18 +698,19 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
       tag: query.tag,
       priority: query.priority,
       search: query.search,
+      include_body: query.include_body === undefined ? undefined : query.include_body === 'true',
     };
-    return engine.listProjects(filter);
+    return activeEngine.listProjects(filter);
   });
 
   app.post('/api/projects', async (request, reply) => {
     const input = CreateProjectInputSchema.parse(request.body);
-    const created = await engine.createProject(input);
+    const created = await activeEngine.createProject(input);
     return reply.code(201).send(created);
   });
 
   app.get<{ Params: { id: string } }>('/api/projects/:id', async (request, reply) => {
-    const project = engine.getProject(request.params.id);
+    const project = activeEngine.getProject(request.params.id);
     if (!project) {
       return reply.code(404).send({ error: `Project not found: ${request.params.id}` });
     }
@@ -391,11 +719,11 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   app.patch<{ Params: { id: string } }>('/api/projects/:id', async (request) => {
     const patch = UpdateProjectInputSchema.parse(request.body);
-    return engine.updateProject(request.params.id, patch);
+    return activeEngine.updateProject(request.params.id, patch);
   });
 
   app.delete<{ Params: { id: string } }>('/api/projects/:id', async (request) => {
-    return engine.deleteItem('project', request.params.id);
+    return activeEngine.deleteItem('project', request.params.id);
   });
 
   // Tasks
@@ -418,18 +746,19 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
       due_to: query.due_to,
       has_due: query.has_due === undefined ? undefined : query.has_due === 'true',
       search: query.search,
+      include_body: query.include_body === undefined ? undefined : query.include_body === 'true',
     };
-    return engine.listTasks(filter);
+    return activeEngine.listTasks(filter);
   });
 
   app.post('/api/tasks', async (request, reply) => {
     const input = CreateTaskInputSchema.parse(request.body);
-    const created = await engine.createTask(input);
+    const created = await activeEngine.createTask(input);
     return reply.code(201).send(created);
   });
 
   app.get<{ Params: { id: string } }>('/api/tasks/:id', async (request, reply) => {
-    const task = engine.getTask(request.params.id);
+    const task = activeEngine.getTask(request.params.id);
     if (!task) {
       return reply.code(404).send({ error: `Task not found: ${request.params.id}` });
     }
@@ -438,31 +767,63 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   app.patch<{ Params: { id: string } }>('/api/tasks/:id', async (request) => {
     const patch = UpdateTaskInputSchema.parse(request.body);
-    return engine.updateTask(request.params.id, patch);
+    return activeEngine.updateTask(request.params.id, patch);
   });
 
   app.delete<{ Params: { id: string } }>('/api/tasks/:id', async (request) => {
-    return engine.deleteItem('task', request.params.id);
+    return activeEngine.deleteItem('task', request.params.id);
   });
 
   app.post<{ Params: { id: string } }>('/api/tasks/:id/subtasks', async (request) => {
     const body = LinkSubtaskBodySchema.parse(request.body);
-    return engine.linkSubtask(request.params.id, body.child_id);
+    return activeEngine.linkSubtask(request.params.id, body.child_id);
   });
 
   // Dashboard & Calendar
   app.get('/api/dashboard/today', async (request) => {
-    const query = z.object({ date: z.string().min(1).optional() }).parse(request.query);
-    return engine.getTodayTasks(query.date);
+    const query = z
+      .object({
+        date: z.string().min(1).optional(),
+        include_body: z.enum(['true', 'false']).optional(),
+      })
+      .parse(request.query);
+    return activeEngine.getTodayTasks(query.date, {
+      include_body: query.include_body === undefined ? undefined : query.include_body === 'true',
+    });
   });
 
   app.get('/api/dashboard/sprints', async () => {
-    return engine.listSprints();
+    return activeEngine.listSprints();
+  });
+
+  const DailyRoutineBodySchema = z.object({
+    content: z.string().max(100_000),
+  });
+
+  app.get('/api/dashboard/routine', async () => {
+    const routinePath = path.join(activeVaultPath, 'daily-routine.md');
+    if (!fs.existsSync(routinePath)) {
+      return { content: '', updated_at: null };
+    }
+    const content = fs.readFileSync(routinePath, 'utf8');
+    const updated_at = fs.statSync(routinePath).mtime.toISOString();
+    return { content, updated_at };
+  });
+
+  app.put('/api/dashboard/routine', async (request) => {
+    const { content } = DailyRoutineBodySchema.parse(request.body);
+    fs.mkdirSync(activeVaultPath, { recursive: true });
+    const routinePath = path.join(activeVaultPath, 'daily-routine.md');
+    const tmpPath = path.join(activeVaultPath, 'daily-routine.md.tmp');
+    fs.writeFileSync(tmpPath, content, 'utf8');
+    fs.renameSync(tmpPath, routinePath);
+    const updated_at = fs.statSync(routinePath).mtime.toISOString();
+    return { content, updated_at };
   });
 
   app.get('/api/calendar', async (request) => {
     const query = CalendarQuerySchema.parse(request.query);
-    return engine.getCalendar({
+    return activeEngine.getCalendar({
       start: query.start,
       end: query.end,
       include_done: query.include_done === undefined ? undefined : query.include_done === 'true',
@@ -476,18 +837,19 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
       tag: query.tag,
       project_id: query.project_id,
       search: query.search,
+      include_body: query.include_body === undefined ? undefined : query.include_body === 'true',
     };
-    return engine.listNotes(filter);
+    return activeEngine.listNotes(filter);
   });
 
   app.post('/api/notes', async (request, reply) => {
     const input = CreateNoteInputSchema.parse(request.body);
-    const created = await engine.createNote(input);
+    const created = await activeEngine.createNote(input);
     return reply.code(201).send(created);
   });
 
   app.get<{ Params: { id: string } }>('/api/notes/:id', async (request, reply) => {
-    const note = engine.getNote(request.params.id);
+    const note = activeEngine.getNote(request.params.id);
     if (!note) {
       return reply.code(404).send({ error: `Note not found: ${request.params.id}` });
     }
@@ -496,11 +858,11 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   app.patch<{ Params: { id: string } }>('/api/notes/:id', async (request) => {
     const patch = UpdateNoteInputSchema.parse(request.body);
-    return engine.updateNote(request.params.id, patch);
+    return activeEngine.updateNote(request.params.id, patch);
   });
 
   app.delete<{ Params: { id: string } }>('/api/notes/:id', async (request) => {
-    return engine.deleteItem('note', request.params.id);
+    return activeEngine.deleteItem('note', request.params.id);
   });
 
   // Sprints
@@ -509,18 +871,19 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     const filter: SprintFilter = {
       sprint_status: query.sprint_status,
       search: query.search,
+      include_body: query.include_body === undefined ? undefined : query.include_body === 'true',
     };
-    return engine.listSprints(filter);
+    return activeEngine.listSprints(filter);
   });
 
   app.post('/api/sprints', async (request, reply) => {
     const input = CreateSprintInputSchema.parse(request.body);
-    const created = await engine.createSprint(input);
+    const created = await activeEngine.createSprint(input);
     return reply.code(201).send(created);
   });
 
   app.get<{ Params: { id: string } }>('/api/sprints/:id', async (request, reply) => {
-    const sprint = engine.getSprint(request.params.id);
+    const sprint = activeEngine.getSprint(request.params.id);
     if (!sprint) {
       return reply.code(404).send({ error: `Sprint not found: ${request.params.id}` });
     }
@@ -529,27 +892,37 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
   app.patch<{ Params: { id: string } }>('/api/sprints/:id', async (request) => {
     const patch = UpdateSprintInputSchema.parse(request.body);
-    return engine.updateSprint(request.params.id, patch);
+    return activeEngine.updateSprint(request.params.id, patch);
   });
 
   app.delete<{ Params: { id: string } }>('/api/sprints/:id', async (request) => {
-    return engine.deleteItem('sprint', request.params.id);
+    return activeEngine.deleteItem('sprint', request.params.id);
   });
 
   // Search
   app.get('/api/search', async (request) => {
     const query = SearchQuerySchema.parse(request.query);
-    return engine.searchVault(query.q, query.limit);
+    return activeEngine.searchVault(query.q, query.limit);
   });
+
+  // Backlinks
+  app.get<{ Params: { type: string; id: string } }>(
+    '/api/backlinks/:type/:id',
+    async (request) => {
+      const type = z.enum(ENTITY_TYPES).parse(request.params.type);
+      const id = z.string().trim().min(1).parse(request.params.id);
+      return activeEngine.getBacklinks(type, id);
+    },
+  );
 
   // Tags
   app.get('/api/tags', async () => {
-    return engine.getTags();
+    return activeEngine.getTags();
   });
 
   app.post('/api/tags', async (request, reply) => {
     const body = AddTagBodySchema.parse(request.body);
-    const updated = await engine.addTag(body.scope, body.name, body.color);
+    const updated = await activeEngine.addTag(body.scope, body.name, body.color);
     return reply.code(201).send(updated);
   });
 
@@ -558,21 +931,21 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
     async (request) => {
       const scope = z.enum(TAG_SCOPES).parse(request.params.scope);
       const name = z.string().trim().min(1).parse(request.params.name);
-      return engine.removeTag(scope, name);
+      return activeEngine.removeTag(scope, name);
     },
   );
 
   // Trash
   app.get('/api/trash', async () => {
-    return engine.listTrash();
+    return activeEngine.listTrash();
   });
 
   app.post<{ Params: { id: string } }>('/api/trash/:id/restore', async (request) => {
-    return engine.restoreTrashItem(request.params.id);
+    return activeEngine.restoreTrashItem(request.params.id);
   });
 
   app.delete<{ Params: { id: string } }>('/api/trash/:id', async (request, reply) => {
-    await engine.purgeTrashItem(request.params.id);
+    await activeEngine.purgeTrashItem(request.params.id);
     return reply.code(204).send();
   });
 
@@ -584,7 +957,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
         return reply.code(400).send({ error: 'Missing multipart file field' });
       }
       const buffer = await file.toBuffer();
-      const saved = await engine.saveAsset({
+      const saved = await activeEngine.saveAsset({
         filename: file.filename || 'asset.bin',
         data: new Uint8Array(buffer),
         mime_type: file.mimetype,
@@ -594,7 +967,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
 
     const body = Base64AssetBodySchema.parse(request.body);
     const buffer = decodeBase64Payload(body.base64);
-    const saved = await engine.saveAsset({
+    const saved = await activeEngine.saveAsset({
       filename: body.filename,
       data: new Uint8Array(buffer),
       mime_type: body.mime_type,
@@ -632,6 +1005,9 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
   app.addHook('onClose', async () => {
     reminderScheduler.stop();
     clearInterval(keepaliveTimer);
+    if (switchPromise) {
+      await switchPromise.catch(() => {});
+    }
     unsubscribeVault();
     for (const client of sseClients) {
       if (!client.writableEnded && !client.destroyed) {
@@ -639,7 +1015,7 @@ export async function buildServer(options: BuildServerOptions = {}): Promise<Fas
       }
     }
     sseClients.clear();
-    await engine.close();
+    await activeEngine.close();
   });
 
   return app;

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { findMarkdownByTitle, getTempVaultPath } from './helpers';
+import { findMarkdownByTitle, getTempVaultPath, navigateViaSidebar } from './helpers';
 
 test.describe('4. Live External .md File Edit -> Instant UI Push', () => {
   test('updates the open UI via SSE within 2 seconds without page.reload() when a .md file is modified or created externally on disk', async ({
@@ -13,7 +13,7 @@ test.describe('4. Live External .md File Edit -> Instant UI Push', () => {
     // Ensure a baseline task exists even if run standalone
     const existingCount = await page.getByText('SSE Target Task').count();
     if (existingCount === 0) {
-      await page.getByRole('button', { name: 'New', exact: true }).click();
+      await page.getByRole('button', { name: 'New task', exact: true }).click();
       await page.getByPlaceholder('New task...').fill('SSE Target Task');
       await page.getByRole('button', { name: 'Add', exact: true }).click();
     }
@@ -33,7 +33,7 @@ test.describe('4. Live External .md File Edit -> Instant UI Push', () => {
     });
 
     // Also create a brand new .md note file externally and verify it appears live
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Notes/ }).click();
+    await navigateViaSidebar(page, 'Notes');
     const extNotePath = path.join(getTempVaultPath(), 'notes', 'external-sse-note.md');
     const nowIso = new Date().toISOString();
     fs.writeFileSync(

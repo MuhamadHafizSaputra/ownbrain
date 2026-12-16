@@ -1,7 +1,7 @@
 {
-  "name": "Second Brain",
-  "short_name": "Second Brain",
-  "description": "Local-first Markdown Second Brain workspace",
+  "name": "OwnBrain",
+  "short_name": "OwnBrain",
+  "description": "Local-first Markdown OwnBrain workspace",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

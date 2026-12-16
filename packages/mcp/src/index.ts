@@ -5,42 +5,39 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { VaultEngine } from '@second-brain/core';
+import { VaultEngine, resolveDefaultVaultPath } from '@second-brain/core';
 import { createSecondBrainMcpServer } from './server.js';
-
-export const DEFAULT_VAULT_PATH = 'D:\\Second-Brain\\vault';
 
 export { createSecondBrainMcpServer } from './server.js';
 
 /**
- * Resolve VAULT_PATH from `--vault <path>` / `--vault=<path>` CLI args,
- * `process.env.VAULT_PATH`, or the default `D:\Second-Brain\vault`.
+ * Resolve the vault path from `--vault <path>` / `--vault=<path>` CLI args,
+ * `VAULT_PATH` / `SECOND_BRAIN_VAULT` env vars, user config, repo vault, or default home vault.
  */
 export function resolveVaultPath(
   argv: string[] = process.argv.slice(2),
   env: NodeJS.ProcessEnv = process.env,
 ): string {
+  let explicitPath: string | undefined;
+
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--vault') {
       const next = argv[i + 1];
       if (next && next.trim().length > 0) {
-        return path.resolve(next.trim());
+        explicitPath = next.trim();
+        break;
       }
     } else if (arg.startsWith('--vault=')) {
       const value = arg.slice('--vault='.length).trim();
       if (value.length > 0) {
-        return path.resolve(value);
+        explicitPath = value;
+        break;
       }
     }
   }
 
-  const envVault = env.VAULT_PATH?.trim();
-  if (envVault && envVault.length > 0) {
-    return path.resolve(envVault);
-  }
-
-  return DEFAULT_VAULT_PATH;
+  return resolveDefaultVaultPath({ explicitPath, env });
 }
 
 export interface StartedStdioMcpServer {

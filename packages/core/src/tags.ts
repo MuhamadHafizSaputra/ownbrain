@@ -12,13 +12,22 @@ import { atomicWriteFileSync } from './markdown.js';
 import { VaultValidationError } from './errors.js';
 
 const DEFAULT_TAG_COLORS: Record<string, string> = {
+  // Current defaults
+  Work: '#3B82F6',
+  Study: '#8B5CF6',
+  Personal: '#10B981',
+  'Deep Work': '#6366F1',
+  Admin: '#F59E0B',
+  Research: '#06B6D4',
+  'Quick Win': '#10B981',
+  // Legacy defaults preserved so existing vaults stay styled
   Collegue: '#3B82F6',
   Project: '#8B5CF6',
-  Personal: '#10B981',
   Freelance: '#F59E0B',
   Competition: '#EF4444',
   Internship: '#06B6D4',
   Scholarship: '#EC4899',
+  // Note defaults
   note: '#64748B',
   idea: '#EAB308',
   meeting: '#6366F1',

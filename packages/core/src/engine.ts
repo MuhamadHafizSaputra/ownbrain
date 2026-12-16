@@ -1,7 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import matter from 'gray-matter';
 import { nanoid } from 'nanoid';
 import {
+  type BacklinkItem,
   type CalendarQuery,
   type CalendarResponse,
   type CreateNoteInput,
@@ -49,8 +51,13 @@ import {
   defaultBodyForType,
   ENTITY_FOLDERS,
   type EntityFrontmatter,
+  formatEntityWikilink,
   generateEntityId,
+  hasFrontmatterBlock,
   normalizePath,
+  type ParsedMarkdownEntity,
+  parseMarkdownEntity,
+  parseWikilink,
   resolveUniqueFilePath,
   safeRenameSync,
   safeUnlinkSync,
@@ -58,7 +65,7 @@ import {
   sha256,
   slugify,
 } from './markdown.js';
-import { VaultIndexer } from './indexer.js';
+import { type ReconciledEntityRef, VaultIndexer } from './indexer.js';
 import { TagStore } from './tags.js';
 import { TrashStore } from './trash.js';
 import { VaultWatcher } from './watcher.js';
@@ -115,7 +122,13 @@ export class VaultEngine implements IVaultEngine {
     this.tagStore = new TagStore(this.vaultPath);
     this.trashStore = new TrashStore(this.vaultPath);
     this.watcher = this.watchEnabled
-      ? new VaultWatcher(this.vaultPath, this.indexer, (event) => this.emitChange(event))
+      ? new VaultWatcher(
+          this.vaultPath,
+          this.indexer,
+          (event) => this.emitChange(event),
+          (absPath, parsed, rawContent, reconciled) =>
+            this.handleExternalUpsert(absPath, parsed, rawContent, reconciled),
+        )
       : null;
   }
 
@@ -139,12 +152,285 @@ export class VaultEngine implements IVaultEngine {
     }
   }
 
+  private formatEntityLink(type: 'project' | 'sprint' | 'task', ref: string): string | null {
+    if (type === 'project') {
+      const project = this.indexer.getProject(ref);
+      if (project) {
+        return formatEntityWikilink(ENTITY_FOLDERS.project, project.file_path, project.title);
+      }
+    } else if (type === 'sprint') {
+      const sprint = this.indexer.getSprint(ref);
+      if (sprint) {
+        return formatEntityWikilink(ENTITY_FOLDERS.sprint, sprint.file_path, sprint.title);
+      }
+    } else {
+      const task = this.indexer.getTask(ref);
+      if (task) {
+        return formatEntityWikilink(ENTITY_FOLDERS.task, task.file_path, task.title);
+      }
+    }
+    return parseWikilink(ref) ? ref : null;
+  }
+
+  private buildCanonicalTaskRelations(
+    projectRef: string | null,
+    sprintRef: string | null,
+    parentRef: string | null,
+  ): {
+    project_id: string | null;
+    project: string | null;
+    sprint_id: string | null;
+    sprint: string | null;
+    parent_task_id: string | null;
+    parent_task: string | null;
+  } {
+    return {
+      project_id: projectRef && !parseWikilink(projectRef) ? projectRef : null,
+      project: projectRef ? this.formatEntityLink('project', projectRef) : null,
+      sprint_id: sprintRef && !parseWikilink(sprintRef) ? sprintRef : null,
+      sprint: sprintRef ? this.formatEntityLink('sprint', sprintRef) : null,
+      parent_task_id: parentRef && !parseWikilink(parentRef) ? parentRef : null,
+      parent_task: parentRef ? this.formatEntityLink('task', parentRef) : null,
+    };
+  }
+
+  private buildCanonicalNoteRelations(projectRefs: string[]): {
+    project_ids: string[];
+    projects: string[];
+  } {
+    const projectIds: string[] = [];
+    const projects: string[] = [];
+    for (const ref of projectRefs) {
+      if (!parseWikilink(ref)) {
+        projectIds.push(ref);
+      }
+      const link = this.formatEntityLink('project', ref);
+      if (link) {
+        projects.push(link);
+      }
+    }
+    return {
+      project_ids: Array.from(new Set(projectIds)),
+      projects: Array.from(new Set(projects)),
+    };
+  }
+
   private writeEntityFile(filePath: string, frontmatter: EntityFrontmatter, body: string): void {
     const content = serializeMarkdownEntity(frontmatter, body);
     const hash = sha256(content);
     this.watcher?.recordSelfWrite(filePath, hash);
     atomicWriteFileSync(filePath, content);
-    this.indexer.upsertFile(filePath, content, frontmatter.type);
+    const { reconciled } = this.indexer.upsertFileWithReconciled(
+      filePath,
+      content,
+      frontmatter.type,
+    );
+    if (reconciled.length > 0) {
+      this.enrichReconciledEntities(reconciled);
+    }
+  }
+
+  private writeEntityFileIfChanged(
+    filePath: string,
+    frontmatter: EntityFrontmatter,
+    body: string,
+    currentRawContent?: string,
+  ): boolean {
+    const nextContent = serializeMarkdownEntity(frontmatter, body);
+    const existingContent =
+      currentRawContent ?? (fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : null);
+    if (existingContent !== null && sha256(existingContent) === sha256(nextContent)) {
+      return false;
+    }
+    this.writeEntityFile(filePath, frontmatter, body);
+    return true;
+  }
+
+  private syncTaskFileHybridLinks(task: TaskWithStats): boolean {
+    if (!fs.existsSync(task.file_path)) {
+      return false;
+    }
+    const relations = this.buildCanonicalTaskRelations(
+      task.project_id,
+      task.sprint_id,
+      task.parent_task_id,
+    );
+    const frontmatter: TaskFrontmatter = {
+      id: task.id,
+      type: 'task',
+      title: task.title,
+      judul: task.judul,
+      priority: task.priority,
+      due: task.due,
+      due_end: task.due_end,
+      reminder_at: task.reminder_at,
+      reminder_sent: task.reminder_sent,
+      ...relations,
+      tags: task.tags,
+      created_at: task.created_at,
+      updated_at: task.updated_at,
+    };
+    return this.writeEntityFileIfChanged(task.file_path, frontmatter, task.body);
+  }
+
+  private syncNoteFileHybridLinks(note: NoteWithStats): boolean {
+    if (!fs.existsSync(note.file_path)) {
+      return false;
+    }
+    const relations = this.buildCanonicalNoteRelations(note.project_ids);
+    const frontmatter: NoteFrontmatter = {
+      id: note.id,
+      type: 'note',
+      title: note.title,
+      tags: note.tags,
+      ...relations,
+      created_at: note.created_at,
+      updated_at: note.updated_at,
+    };
+    return this.writeEntityFileIfChanged(note.file_path, frontmatter, note.body);
+  }
+
+  private syncDependentsForProject(projectId: string): void {
+    for (const task of this.indexer.listTasks({ project_id: projectId })) {
+      this.syncTaskFileHybridLinks(task);
+    }
+    for (const note of this.indexer.listNotes({ project_id: projectId })) {
+      this.syncNoteFileHybridLinks(note);
+    }
+  }
+
+  private syncDependentsForSprint(sprintId: string): void {
+    for (const task of this.indexer.listTasks({ sprint_id: sprintId })) {
+      this.syncTaskFileHybridLinks(task);
+    }
+  }
+
+  private syncDependentsForTask(taskId: string): void {
+    for (const subtask of this.indexer.listTasks({ parent_task_id: taskId })) {
+      this.syncTaskFileHybridLinks(subtask);
+    }
+  }
+
+  private handleExternalUpsert(
+    absPath: string,
+    parsed: ParsedMarkdownEntity,
+    rawContent: string,
+    reconciled: ReconciledEntityRef[],
+  ): void {
+    this.enrichExternalFileIfNeeded(absPath, parsed, rawContent);
+    if (reconciled.length > 0) {
+      this.enrichReconciledEntities(reconciled);
+    }
+  }
+
+  private enrichReconciledEntities(reconciled: ReconciledEntityRef[]): void {
+    for (const dep of reconciled) {
+      if (!fs.existsSync(dep.file_path)) {
+        continue;
+      }
+      try {
+        const rawContent = fs.readFileSync(dep.file_path, 'utf8');
+        if (!hasFrontmatterBlock(rawContent)) {
+          continue;
+        }
+        const parsed = parseMarkdownEntity(dep.file_path, rawContent, dep.type);
+        this.enrichExternalFileIfNeeded(dep.file_path, parsed, rawContent);
+      } catch {
+        // Never touch malformed files during out-of-order reconciliation enrichment.
+      }
+    }
+  }
+
+  private enrichExternalFileIfNeeded(
+    absPath: string,
+    parsed: ParsedMarkdownEntity,
+    rawContent: string,
+  ): boolean {
+    if (!hasFrontmatterBlock(rawContent)) {
+      return false;
+    }
+
+    let rawData: Record<string, unknown>;
+    try {
+      rawData = (matter(rawContent).data as Record<string, unknown>) ?? {};
+    } catch {
+      return false;
+    }
+
+    const diskIdMissing = typeof rawData.id !== 'string' || rawData.id.trim() === '';
+    const normNullable = (v: unknown): string | null =>
+      typeof v === 'string' && v.trim() !== '' ? v : null;
+    const normStringArray = (v: unknown): string[] => {
+      if (Array.isArray(v)) {
+        return v.filter((item): item is string => typeof item === 'string' && item.trim() !== '');
+      }
+      if (typeof v === 'string' && v.trim() !== '') {
+        return [v];
+      }
+      return [];
+    };
+    const arraysEqual = (a: string[], b: string[]): boolean =>
+      a.length === b.length && a.every((val, idx) => val === b[idx]);
+
+    if (parsed.type === 'task') {
+      const indexed = this.indexer.getTask(parsed.frontmatter.id);
+      if (!indexed) {
+        return false;
+      }
+      const relations = this.buildCanonicalTaskRelations(
+        indexed.project_id,
+        indexed.sprint_id,
+        indexed.parent_task_id,
+      );
+      const needsEnrich =
+        diskIdMissing ||
+        normNullable(rawData.project_id) !== relations.project_id ||
+        normNullable(rawData.project) !== relations.project ||
+        normNullable(rawData.sprint_id) !== relations.sprint_id ||
+        normNullable(rawData.sprint) !== relations.sprint ||
+        normNullable(rawData.parent_task_id) !== relations.parent_task_id ||
+        normNullable(rawData.parent_task) !== relations.parent_task;
+
+      if (!needsEnrich) {
+        return false;
+      }
+
+      const fm = parsed.frontmatter as TaskFrontmatter;
+      const canonicalFrontmatter: TaskFrontmatter = {
+        ...fm,
+        ...relations,
+      };
+      return this.writeEntityFileIfChanged(absPath, canonicalFrontmatter, parsed.body, rawContent);
+    }
+
+    if (parsed.type === 'note') {
+      const indexed = this.indexer.getNote(parsed.frontmatter.id);
+      if (!indexed) {
+        return false;
+      }
+      const relations = this.buildCanonicalNoteRelations(indexed.project_ids);
+      const needsEnrich =
+        diskIdMissing ||
+        !arraysEqual(normStringArray(rawData.project_ids), relations.project_ids) ||
+        !arraysEqual(normStringArray(rawData.projects), relations.projects);
+
+      if (!needsEnrich) {
+        return false;
+      }
+
+      const fm = parsed.frontmatter as NoteFrontmatter;
+      const canonicalFrontmatter: NoteFrontmatter = {
+        ...fm,
+        ...relations,
+      };
+      return this.writeEntityFileIfChanged(absPath, canonicalFrontmatter, parsed.body, rawContent);
+    }
+
+    if (!diskIdMissing) {
+      return false;
+    }
+
+    return this.writeEntityFileIfChanged(absPath, parsed.frontmatter, parsed.body, rawContent);
   }
 
   /**
@@ -238,6 +524,77 @@ export class VaultEngine implements IVaultEngine {
       timestamp: new Date().toISOString(),
     });
     return result;
+  }
+
+  syncAllHybridLinks(): { updated: number; skipped: number } {
+    let updated = 0;
+    let skipped = 0;
+
+    for (const task of this.indexer.listTasks()) {
+      if (!fs.existsSync(task.file_path)) {
+        skipped += 1;
+        continue;
+      }
+      const rawContent = fs.readFileSync(task.file_path, 'utf8');
+      if (!hasFrontmatterBlock(rawContent)) {
+        skipped += 1;
+        continue;
+      }
+      const relations = this.buildCanonicalTaskRelations(
+        task.project_id,
+        task.sprint_id,
+        task.parent_task_id,
+      );
+      const frontmatter: TaskFrontmatter = {
+        id: task.id,
+        type: 'task',
+        title: task.title,
+        judul: task.judul,
+        priority: task.priority,
+        due: task.due,
+        due_end: task.due_end,
+        reminder_at: task.reminder_at,
+        reminder_sent: task.reminder_sent,
+        ...relations,
+        tags: task.tags,
+        created_at: task.created_at,
+        updated_at: task.updated_at,
+      };
+      if (this.writeEntityFileIfChanged(task.file_path, frontmatter, task.body, rawContent)) {
+        updated += 1;
+      } else {
+        skipped += 1;
+      }
+    }
+
+    for (const note of this.indexer.listNotes()) {
+      if (!fs.existsSync(note.file_path)) {
+        skipped += 1;
+        continue;
+      }
+      const rawContent = fs.readFileSync(note.file_path, 'utf8');
+      if (!hasFrontmatterBlock(rawContent)) {
+        skipped += 1;
+        continue;
+      }
+      const relations = this.buildCanonicalNoteRelations(note.project_ids);
+      const frontmatter: NoteFrontmatter = {
+        id: note.id,
+        type: 'note',
+        title: note.title,
+        tags: note.tags,
+        ...relations,
+        created_at: note.created_at,
+        updated_at: note.updated_at,
+      };
+      if (this.writeEntityFileIfChanged(note.file_path, frontmatter, note.body, rawContent)) {
+        updated += 1;
+      } else {
+        skipped += 1;
+      }
+    }
+
+    return { updated, skipped };
   }
 
   getSystemInfo(): SystemInfo {
@@ -338,6 +695,12 @@ export class VaultEngine implements IVaultEngine {
       frontmatter,
       body,
     );
+    if (
+      frontmatter.title !== existing.title ||
+      path.resolve(filePath) !== path.resolve(existing.file_path)
+    ) {
+      this.syncDependentsForProject(id);
+    }
     this.emitChange({
       event: 'upsert',
       entity_type: 'project',
@@ -371,9 +734,26 @@ export class VaultEngine implements IVaultEngine {
     const now = new Date().toISOString();
     const id = generateEntityId('task');
 
-    const resolvedProjectId = this.indexer.resolveReference('project', data.project_id);
-    const resolvedSprintId = this.indexer.resolveReference('sprint', data.sprint_id);
-    const resolvedParentId = this.indexer.resolveReference('task', data.parent_task_id);
+    const resolvedProjectId = this.indexer.resolveHybridReference(
+      'project',
+      data.project_id,
+      data.project,
+    );
+    const resolvedSprintId = this.indexer.resolveHybridReference(
+      'sprint',
+      data.sprint_id,
+      data.sprint,
+    );
+    const resolvedParentId = this.indexer.resolveHybridReference(
+      'task',
+      data.parent_task_id,
+      data.parent_task,
+    );
+    const relations = this.buildCanonicalTaskRelations(
+      resolvedProjectId,
+      resolvedSprintId,
+      resolvedParentId,
+    );
 
     // Explicit null must be preserved; only undefined defaults to 'To-do'.
     const judul = data.judul === undefined ? 'To-do' : data.judul;
@@ -388,9 +768,7 @@ export class VaultEngine implements IVaultEngine {
       due_end: data.due_end ?? null,
       reminder_at: data.reminder_at ?? null,
       reminder_sent: data.reminder_sent ?? false,
-      project_id: resolvedProjectId,
-      sprint_id: resolvedSprintId,
-      parent_task_id: resolvedParentId,
+      ...relations,
       tags: data.tags ?? [],
       created_at: now,
       updated_at: now,
@@ -431,21 +809,23 @@ export class VaultEngine implements IVaultEngine {
     const updatedAt = nextUpdatedAt(existing.updated_at);
 
     const projectId =
-      data.project_id !== undefined
-        ? this.indexer.resolveReference('project', data.project_id)
+      data.project_id !== undefined || data.project !== undefined
+        ? this.indexer.resolveHybridReference('project', data.project_id, data.project)
         : existing.project_id;
     const sprintId =
-      data.sprint_id !== undefined
-        ? this.indexer.resolveReference('sprint', data.sprint_id)
+      data.sprint_id !== undefined || data.sprint !== undefined
+        ? this.indexer.resolveHybridReference('sprint', data.sprint_id, data.sprint)
         : existing.sprint_id;
     const parentTaskId =
-      data.parent_task_id !== undefined
-        ? this.indexer.resolveReference('task', data.parent_task_id)
+      data.parent_task_id !== undefined || data.parent_task !== undefined
+        ? this.indexer.resolveHybridReference('task', data.parent_task_id, data.parent_task)
         : existing.parent_task_id;
 
     if (parentTaskId === id) {
       throw new VaultValidationError('A task cannot be its own parent');
     }
+
+    const relations = this.buildCanonicalTaskRelations(projectId, sprintId, parentTaskId);
 
     const frontmatter: TaskFrontmatter = {
       id: existing.id,
@@ -458,9 +838,7 @@ export class VaultEngine implements IVaultEngine {
       reminder_at: data.reminder_at !== undefined ? data.reminder_at : existing.reminder_at,
       reminder_sent:
         data.reminder_sent !== undefined ? data.reminder_sent : existing.reminder_sent,
-      project_id: projectId,
-      sprint_id: sprintId,
-      parent_task_id: parentTaskId,
+      ...relations,
       tags: data.tags !== undefined ? data.tags : existing.tags,
       created_at: existing.created_at,
       updated_at: updatedAt,
@@ -473,6 +851,12 @@ export class VaultEngine implements IVaultEngine {
       frontmatter,
       body,
     );
+    if (
+      frontmatter.title !== existing.title ||
+      path.resolve(filePath) !== path.resolve(existing.file_path)
+    ) {
+      this.syncDependentsForTask(id);
+    }
     this.emitChange({
       event: 'upsert',
       entity_type: 'task',
@@ -504,8 +888,8 @@ export class VaultEngine implements IVaultEngine {
     return this.updateTask(childId, { parent_task_id: parentId });
   }
 
-  getTodayTasks(date?: string): TaskWithStats[] {
-    return this.indexer.getTodayTasks(date);
+  getTodayTasks(date?: string, options?: { include_body?: boolean }): TaskWithStats[] {
+    return this.indexer.getTodayTasks(date, options);
   }
 
   getCalendar(query?: CalendarQuery): CalendarResponse {
@@ -522,6 +906,11 @@ export class VaultEngine implements IVaultEngine {
       throw new VaultNotFoundError(`Task not found: ${taskId}`);
     }
     const updatedAt = nextUpdatedAt(existing.updated_at);
+    const relations = this.buildCanonicalTaskRelations(
+      existing.project_id,
+      existing.sprint_id,
+      existing.parent_task_id,
+    );
     const frontmatter: TaskFrontmatter = {
       id: existing.id,
       type: 'task',
@@ -532,9 +921,7 @@ export class VaultEngine implements IVaultEngine {
       due_end: existing.due_end,
       reminder_at: existing.reminder_at,
       reminder_sent: true,
-      project_id: existing.project_id,
-      sprint_id: existing.sprint_id,
-      parent_task_id: existing.parent_task_id,
+      ...relations,
       tags: existing.tags,
       created_at: existing.created_at,
       updated_at: updatedAt,
@@ -574,20 +961,18 @@ export class VaultEngine implements IVaultEngine {
     const now = new Date().toISOString();
     const id = generateEntityId('note');
 
-    const resolvedProjectIds = Array.from(
-      new Set(
-        (data.project_ids ?? [])
-          .map((ref) => this.indexer.resolveReference('project', ref))
-          .filter((pid): pid is string => Boolean(pid)),
-      ),
+    const resolvedProjectIds = this.indexer.resolveHybridProjectList(
+      data.project_ids,
+      data.projects,
     );
+    const relations = this.buildCanonicalNoteRelations(resolvedProjectIds);
 
     const frontmatter: NoteFrontmatter = {
       id,
       type: 'note',
       title: data.title,
       tags: data.tags ?? [],
-      project_ids: resolvedProjectIds,
+      ...relations,
       created_at: now,
       updated_at: now,
     };
@@ -627,22 +1012,17 @@ export class VaultEngine implements IVaultEngine {
     const updatedAt = nextUpdatedAt(existing.updated_at);
 
     const projectIds =
-      data.project_ids !== undefined
-        ? Array.from(
-            new Set(
-              data.project_ids
-                .map((ref) => this.indexer.resolveReference('project', ref))
-                .filter((pid): pid is string => Boolean(pid)),
-            ),
-          )
+      data.project_ids !== undefined || data.projects !== undefined
+        ? this.indexer.resolveHybridProjectList(data.project_ids, data.projects)
         : existing.project_ids;
+    const relations = this.buildCanonicalNoteRelations(projectIds);
 
     const frontmatter: NoteFrontmatter = {
       id: existing.id,
       type: 'note',
       title: data.title !== undefined ? data.title : existing.title,
       tags: data.tags !== undefined ? data.tags : existing.tags,
-      project_ids: projectIds,
+      ...relations,
       created_at: existing.created_at,
       updated_at: updatedAt,
     };
@@ -751,6 +1131,12 @@ export class VaultEngine implements IVaultEngine {
       frontmatter,
       body,
     );
+    if (
+      frontmatter.title !== existing.title ||
+      path.resolve(filePath) !== path.resolve(existing.file_path)
+    ) {
+      this.syncDependentsForSprint(id);
+    }
     this.emitChange({
       event: 'upsert',
       entity_type: 'sprint',
@@ -769,6 +1155,10 @@ export class VaultEngine implements IVaultEngine {
 
   searchVault(query: string, limit = 30): SearchResult[] {
     return this.indexer.searchVault(query, limit);
+  }
+
+  getBacklinks(type: EntityType, id: string): BacklinkItem[] {
+    return this.indexer.getBacklinks(type, id);
   }
 
   async deleteItem(type: EntityType, id: string): Promise<TrashItem> {
@@ -800,6 +1190,7 @@ export class VaultEngine implements IVaultEngine {
       filePath: entity.file_path,
     });
     this.indexer.deleteById(type, id);
+    const extraDeleted = this.indexer.deleteAllByFilePath(entity.file_path);
 
     this.emitChange({
       event: 'delete',
@@ -809,6 +1200,16 @@ export class VaultEngine implements IVaultEngine {
       source: 'internal',
       timestamp: trashItem.deleted_at,
     });
+    for (const extra of extraDeleted) {
+      this.emitChange({
+        event: 'delete',
+        entity_type: extra.type,
+        id: extra.id,
+        file_path: extra.file_path,
+        source: 'internal',
+        timestamp: trashItem.deleted_at,
+      });
+    }
 
     return trashItem;
   }

@@ -41,7 +41,15 @@ export async function dragWithPointer(
   target: Locator,
 ): Promise<void> {
   await source.scrollIntoViewIfNeeded();
-  await target.scrollIntoViewIfNeeded();
+  const initialTargetBox = await target.boundingBox();
+  const viewportH = page.viewportSize()?.height ?? 900;
+  const targetPartiallyVisible =
+    initialTargetBox !== null &&
+    initialTargetBox.y < viewportH - 60 &&
+    initialTargetBox.y + initialTargetBox.height > 100;
+  if (!targetPartiallyVisible) {
+    await target.scrollIntoViewIfNeeded();
+  }
   const sourceBox = await source.boundingBox();
   const targetBox = await target.boundingBox();
   if (!sourceBox || !targetBox) {
@@ -51,7 +59,12 @@ export async function dragWithPointer(
   const startX = sourceBox.x + sourceBox.width / 2;
   const startY = sourceBox.y + sourceBox.height / 2;
   const endX = targetBox.x + targetBox.width / 2;
-  const endY = targetBox.y + Math.min(targetBox.height / 2, 120);
+  const clampedTargetTop = Math.max(85, targetBox.y);
+  const clampedTargetBottom = Math.min(viewportH - 20, targetBox.y + targetBox.height);
+  const endY =
+    clampedTargetBottom > clampedTargetTop
+      ? clampedTargetTop + Math.min((clampedTargetBottom - clampedTargetTop) / 2, 100)
+      : targetBox.y + Math.min(targetBox.height / 2, 120);
 
   await page.mouse.move(startX, startY);
   await page.mouse.down();
@@ -80,6 +93,23 @@ export function localTodayIso(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export async function navigateViaSidebar(
+  page: Page,
+  section: 'OwnBrain' | 'Projects' | 'Tasks' | 'Notes' | 'Sprints' | 'Trash',
+): Promise<void> {
+  const sidebarNav = page.locator('nav[aria-label="Primary"]');
+  const wasClosed = !(await sidebarNav.isVisible());
+  if (wasClosed) {
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(sidebarNav).toBeVisible();
+  }
+  await sidebarNav.getByRole('button', { name: section, exact: true }).click();
+  if (wasClosed) {
+    await page.getByTestId('sidebar-toggle').click();
+    await expect(sidebarNav).toHaveCount(0);
+  }
 }
 
 export async function waitForDiskFileContent(

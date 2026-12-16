@@ -30,7 +30,7 @@ import type {
   UpdateTaskInput,
   VaultChangeEvent,
 } from '@second-brain/core';
-import { api } from '../lib/api';
+import { api, type SwitchVaultInput, type VaultConfigResponse } from '../lib/api';
 import type { DrawerTarget, RouteState, VaultContextValue, WorkspaceTab } from '../components/contracts';
 
 interface ReminderToast {
@@ -46,7 +46,74 @@ const EMPTY_TAGS: TagConfig = {
   note: [],
 };
 
-const VaultContext = createContext<VaultContextValue | null>(null);
+export interface VaultDataContextValue {
+  projects: ProjectWithStats[];
+  tasks: TaskWithStats[];
+  notes: NoteWithStats[];
+  sprints: SprintWithStats[];
+  todayTasks: TaskWithStats[];
+  tags: TagConfig;
+  trash: TrashItem[];
+  systemInfo: SystemInfo | null;
+  recentVaults: string[];
+  loading: boolean;
+  error: string | null;
+  lastEvent: VaultChangeEvent | null;
+}
+
+export interface VaultActionsContextValue {
+  refreshAll: () => Promise<void>;
+  createProject: (input: CreateProjectInput) => Promise<ProjectWithStats>;
+  updateProject: (id: string, patch: UpdateProjectInput) => Promise<ProjectWithStats>;
+  createTask: (input: CreateTaskInput) => Promise<TaskWithStats>;
+  updateTask: (id: string, patch: UpdateTaskInput) => Promise<TaskWithStats>;
+  linkSubtask: (parentId: string, childId: string) => Promise<TaskWithStats>;
+  createNote: (input: CreateNoteInput) => Promise<NoteWithStats>;
+  updateNote: (id: string, patch: UpdateNoteInput) => Promise<NoteWithStats>;
+  createSprint: (input: CreateSprintInput) => Promise<SprintWithStats>;
+  updateSprint: (id: string, patch: UpdateSprintInput) => Promise<SprintWithStats>;
+  deleteItem: (type: EntityType, id: string) => Promise<TrashItem>;
+  restoreTrashItem: (trashId: string) => Promise<void>;
+  purgeTrashItem: (trashId: string) => Promise<void>;
+  addTag: (scope: TagEntityScope, name: string, color?: string) => Promise<TagConfig>;
+  removeTag: (scope: TagEntityScope, name: string) => Promise<TagConfig>;
+  uploadAsset: (file: File) => Promise<SavedAsset>;
+  rebuildIndex: () => Promise<void>;
+  switchVault: (input: SwitchVaultInput) => Promise<VaultConfigResponse>;
+}
+
+export interface NavigationActionsContextValue {
+  navigate: (next: RouteState) => void;
+  goBack: () => void;
+  goForward: () => void;
+  openNewTab: (initialRoute?: RouteState) => void;
+  selectTab: (tabId: string) => void;
+  closeTab: (tabId: string) => void;
+  openDrawer: (type: EntityType, id: string) => void;
+  closeDrawer: () => void;
+  openFullPage: (type: EntityType, id: string) => void;
+}
+
+export interface NavigationContextValue extends NavigationActionsContextValue {
+  route: RouteState;
+  tabs: WorkspaceTab[];
+  activeTabId: string;
+  canGoBack: boolean;
+  canGoForward: boolean;
+}
+
+export interface DrawerContextValue {
+  drawerTarget: DrawerTarget;
+  openDrawer: (type: EntityType, id: string) => void;
+  closeDrawer: () => void;
+  openFullPage: (type: EntityType, id: string) => void;
+}
+
+const VaultDataContext = createContext<VaultDataContextValue | null>(null);
+const VaultActionsContext = createContext<VaultActionsContextValue | null>(null);
+const NavigationActionsContext = createContext<NavigationActionsContextValue | null>(null);
+const NavigationContext = createContext<NavigationContextValue | null>(null);
+const DrawerContext = createContext<DrawerContextValue | null>(null);
 
 function parseRouteFromHash(): RouteState {
   if (typeof window === 'undefined') {
@@ -90,19 +157,6 @@ function serializeRouteToHash(route: RouteState): string {
   }
 }
 
-export function VaultProvider({ children }: { children: ReactNode }) {
-  const [projects, setProjects] = useState<ProjectWithStats[]>([]);
-  const [tasks, setTasks] = useState<TaskWithStats[]>([]);
-  const [notes, setNotes] = useState<NoteWithStats[]>([]);
-  const [sprints, setSprints] = useState<SprintWithStats[]>([]);
-  const [todayTasks, setTodayTasks] = useState<TaskWithStats[]>([]);
-  const [tags, setTags] = useState<TagConfig>(EMPTY_TAGS);
-  const [trash, setTrash] = useState<TrashItem[]>([]);
-  const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastEvent, setLastEvent] = useState<VaultChangeEvent | null>(null);
-
 const TABS_STORAGE_KEY = 'sb_workspace_tabs_v1';
 
 function makeTabId(): string {
@@ -120,6 +174,15 @@ function createWorkspaceTab(initialRoute: RouteState): WorkspaceTab {
 
 function routesEqual(a: RouteState, b: RouteState): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function isDetailRoute(r: RouteState): boolean {
+  return (
+    (r.page === 'projects' && Boolean(r.projectId)) ||
+    (r.page === 'tasks' && Boolean(r.taskId)) ||
+    (r.page === 'notes' && Boolean(r.noteId)) ||
+    (r.page === 'sprints' && Boolean(r.sprintId))
+  );
 }
 
 function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; activeTabId: string } {
@@ -158,6 +221,20 @@ function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; act
   return { tabs: [first], activeTabId: first.id };
 }
 
+export function VaultProvider({ children }: { children: ReactNode }) {
+  const [projects, setProjects] = useState<ProjectWithStats[]>([]);
+  const [tasks, setTasks] = useState<TaskWithStats[]>([]);
+  const [notes, setNotes] = useState<NoteWithStats[]>([]);
+  const [sprints, setSprints] = useState<SprintWithStats[]>([]);
+  const [todayTasks, setTodayTasks] = useState<TaskWithStats[]>([]);
+  const [tags, setTags] = useState<TagConfig>(EMPTY_TAGS);
+  const [trash, setTrash] = useState<TrashItem[]>([]);
+  const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
+  const [recentVaults, setRecentVaults] = useState<string[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastEvent, setLastEvent] = useState<VaultChangeEvent | null>(null);
+
   const [tabState, setTabState] = useState<{ tabs: WorkspaceTab[]; activeTabId: string }>(() =>
     loadInitialTabs(parseRouteFromHash()),
   );
@@ -192,15 +269,17 @@ function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; act
           nextTags,
           nextTrash,
           nextInfo,
+          nextVaultConfig,
         ] = await Promise.all([
-          api.listProjects(),
-          api.listTasks(),
-          api.listNotes(),
-          api.listSprints(),
-          api.getTodayTasks(),
+          api.listProjects({ include_body: false }),
+          api.listTasks({ include_body: false }),
+          api.listNotes({ include_body: false }),
+          api.listSprints({ include_body: false }),
+          api.getTodayTasks(undefined, false),
           api.getTags(),
           api.listTrash(),
           api.getSystemInfo(),
+          api.getVaultConfig().catch(() => null),
         ]);
         setProjects(nextProjects);
         setTasks(nextTasks);
@@ -210,9 +289,10 @@ function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; act
         setTags(nextTags);
         setTrash(nextTrash);
         setSystemInfo(nextInfo);
+        setRecentVaults(nextVaultConfig?.recent_vaults ?? []);
         setError(null);
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Failed to load Second Brain vault';
+        const message = err instanceof Error ? err.message : 'Failed to load OwnBrain vault';
         setError(message);
       } finally {
         setLoading(false);
@@ -264,10 +344,32 @@ function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; act
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
+  const resetActiveDetailRoute = useCallback(() => {
+    setTabState((prev) => {
+      const current = prev.tabs.find((t) => t.id === prev.activeTabId) ?? prev.tabs[0];
+      if (!isDetailRoute(current.route)) return prev;
+      const next: RouteState = { page: 'dashboard' };
+      const nextHistory = [...current.history.slice(0, current.historyIndex + 1), next];
+      return {
+        ...prev,
+        tabs: prev.tabs.map((t) =>
+          t.id === current.id
+            ? { ...t, route: next, history: nextHistory, historyIndex: nextHistory.length - 1 }
+            : t,
+        ),
+      };
+    });
+  }, []);
+
   // Subscribe to SSE live vault updates (<200ms refresh) and reminders
   useEffect(() => {
     const unsubscribe = api.subscribeEvents((event) => {
       setLastEvent(event);
+
+      if (event.event === 'switched' || event.entity_type === 'vault') {
+        setDrawerTarget(null);
+        resetActiveDetailRoute();
+      }
 
       if (event.event === 'reminder') {
         const toastId = `${event.id ?? 'rem'}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -298,7 +400,7 @@ function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; act
       }
       unsubscribe();
     };
-  }, [refreshAll]);
+  }, [refreshAll, resetActiveDetailRoute]);
 
   const navigate = useCallback((next: RouteState) => {
     setTabState((prev) => {
@@ -539,11 +641,23 @@ function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; act
     await refreshAll();
   }, [refreshAll]);
 
+  const switchVault = useCallback(
+    async (input: SwitchVaultInput): Promise<VaultConfigResponse> => {
+      const response = await api.switchVault(input);
+      setDrawerTarget(null);
+      resetActiveDetailRoute();
+      setRecentVaults(response.recent_vaults ?? []);
+      await refreshAll();
+      return response;
+    },
+    [refreshAll, resetActiveDetailRoute],
+  );
+
   const dismissToast = useCallback((toastId: string) => {
     setToasts((prev) => prev.filter((item) => item.toastId !== toastId));
   }, []);
 
-  const value = useMemo<VaultContextValue>(
+  const dataValue = useMemo<VaultDataContextValue>(
     () => ({
       projects,
       tasks,
@@ -553,41 +667,10 @@ function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; act
       tags,
       trash,
       systemInfo,
+      recentVaults,
       loading,
       error,
       lastEvent,
-      route,
-      navigate,
-      tabs,
-      activeTabId,
-      canGoBack,
-      canGoForward,
-      goBack,
-      goForward,
-      openNewTab,
-      selectTab,
-      closeTab,
-      drawerTarget,
-      openDrawer,
-      closeDrawer,
-      openFullPage,
-      refreshAll,
-      createProject,
-      updateProject,
-      createTask,
-      updateTask,
-      linkSubtask,
-      createNote,
-      updateNote,
-      createSprint,
-      updateSprint,
-      deleteItem,
-      restoreTrashItem,
-      purgeTrashItem,
-      addTag,
-      removeTag,
-      uploadAsset,
-      rebuildIndex,
     }),
     [
       projects,
@@ -598,24 +681,15 @@ function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; act
       tags,
       trash,
       systemInfo,
+      recentVaults,
       loading,
       error,
       lastEvent,
-      route,
-      navigate,
-      tabs,
-      activeTabId,
-      canGoBack,
-      canGoForward,
-      goBack,
-      goForward,
-      openNewTab,
-      selectTab,
-      closeTab,
-      drawerTarget,
-      openDrawer,
-      closeDrawer,
-      openFullPage,
+    ],
+  );
+
+  const actionsValue = useMemo<VaultActionsContextValue>(
+    () => ({
       refreshAll,
       createProject,
       updateProject,
@@ -633,64 +707,212 @@ function loadInitialTabs(fallbackRoute: RouteState): { tabs: WorkspaceTab[]; act
       removeTag,
       uploadAsset,
       rebuildIndex,
+      switchVault,
+    }),
+    [
+      refreshAll,
+      createProject,
+      updateProject,
+      createTask,
+      updateTask,
+      linkSubtask,
+      createNote,
+      updateNote,
+      createSprint,
+      updateSprint,
+      deleteItem,
+      restoreTrashItem,
+      purgeTrashItem,
+      addTag,
+      removeTag,
+      uploadAsset,
+      rebuildIndex,
+      switchVault,
     ],
   );
 
+  const navigationActionsValue = useMemo<NavigationActionsContextValue>(
+    () => ({
+      navigate,
+      goBack,
+      goForward,
+      openNewTab,
+      selectTab,
+      closeTab,
+      openDrawer,
+      closeDrawer,
+      openFullPage,
+    }),
+    [
+      navigate,
+      goBack,
+      goForward,
+      openNewTab,
+      selectTab,
+      closeTab,
+      openDrawer,
+      closeDrawer,
+      openFullPage,
+    ],
+  );
+
+  const navigationValue = useMemo<NavigationContextValue>(
+    () => ({
+      route,
+      tabs,
+      activeTabId,
+      canGoBack,
+      canGoForward,
+      navigate,
+      goBack,
+      goForward,
+      openNewTab,
+      selectTab,
+      closeTab,
+      openDrawer,
+      closeDrawer,
+      openFullPage,
+    }),
+    [
+      route,
+      tabs,
+      activeTabId,
+      canGoBack,
+      canGoForward,
+      navigate,
+      goBack,
+      goForward,
+      openNewTab,
+      selectTab,
+      closeTab,
+      openDrawer,
+      closeDrawer,
+      openFullPage,
+    ],
+  );
+
+  const drawerValue = useMemo<DrawerContextValue>(
+    () => ({
+      drawerTarget,
+      openDrawer,
+      closeDrawer,
+      openFullPage,
+    }),
+    [drawerTarget, openDrawer, closeDrawer, openFullPage],
+  );
+
   return (
-    <VaultContext.Provider value={value}>
-      {children}
-      {toasts.length > 0 && (
-        <div
-          className="fixed bottom-4 right-4 z-[60] flex max-w-sm flex-col gap-2"
-          role="region"
-          aria-label="Reminder notifications"
-        >
-          {toasts.map((toast) => (
-            <div
-              key={toast.toastId}
-              className="flex items-start gap-3 rounded-lg border border-[#3a3a3a] bg-[#252525] p-3 shadow-2xl"
-            >
-              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-400">
-                <Bell className="h-4 w-4" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="text-xs font-medium uppercase tracking-wider text-amber-400">
-                  Reminder
+    <VaultActionsContext.Provider value={actionsValue}>
+      <NavigationActionsContext.Provider value={navigationActionsValue}>
+        <NavigationContext.Provider value={navigationValue}>
+          <DrawerContext.Provider value={drawerValue}>
+            <VaultDataContext.Provider value={dataValue}>
+              {children}
+              {toasts.length > 0 && (
+                <div
+                  className="fixed bottom-4 right-4 z-[60] flex max-w-sm flex-col gap-2"
+                  role="region"
+                  aria-label="Reminder notifications"
+                >
+                  {toasts.map((toast) => (
+                    <div
+                      key={toast.toastId}
+                      className="flex items-start gap-3 rounded-lg border border-[#3a3a3a] bg-[#252525] p-3 shadow-2xl"
+                    >
+                      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-amber-500/15 text-amber-400">
+                        <Bell className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-medium uppercase tracking-wider text-amber-400">
+                          Reminder
+                        </div>
+                        <p className="mt-0.5 text-sm text-[#e6e6e6]">{toast.message}</p>
+                        {toast.taskId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              openDrawer('task', toast.taskId!);
+                              dismissToast(toast.toastId);
+                            }}
+                            className="mt-1.5 text-xs font-medium text-blue-400 hover:text-blue-300"
+                          >
+                            Open task
+                          </button>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => dismissToast(toast.toastId)}
+                        className="rounded p-1 text-[#8f8f8f] hover:bg-[#2f2f2f] hover:text-white"
+                        aria-label="Dismiss reminder"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
-                <p className="mt-0.5 text-sm text-[#e6e6e6]">{toast.message}</p>
-                {toast.taskId && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      openDrawer('task', toast.taskId!);
-                      dismissToast(toast.toastId);
-                    }}
-                    className="mt-1.5 text-xs font-medium text-blue-400 hover:text-blue-300"
-                  >
-                    Open task
-                  </button>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => dismissToast(toast.toastId)}
-                className="rounded p-1 text-[#8f8f8f] hover:bg-[#2f2f2f] hover:text-white"
-                aria-label="Dismiss reminder"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
-    </VaultContext.Provider>
+              )}
+            </VaultDataContext.Provider>
+          </DrawerContext.Provider>
+        </NavigationContext.Provider>
+      </NavigationActionsContext.Provider>
+    </VaultActionsContext.Provider>
   );
 }
 
-export function useVault(): VaultContextValue {
-  const ctx = useContext(VaultContext);
+export function useVaultData(): VaultDataContextValue {
+  const ctx = useContext(VaultDataContext);
   if (!ctx) {
-    throw new Error('useVault must be used within a VaultProvider');
+    throw new Error('useVaultData must be used within a VaultProvider');
   }
   return ctx;
+}
+
+export function useVaultActions(): VaultActionsContextValue {
+  const ctx = useContext(VaultActionsContext);
+  if (!ctx) {
+    throw new Error('useVaultActions must be used within a VaultProvider');
+  }
+  return ctx;
+}
+
+export function useNavigationActions(): NavigationActionsContextValue {
+  const ctx = useContext(NavigationActionsContext);
+  if (!ctx) {
+    throw new Error('useNavigationActions must be used within a VaultProvider');
+  }
+  return ctx;
+}
+
+export function useNavigation(): NavigationContextValue {
+  const ctx = useContext(NavigationContext);
+  if (!ctx) {
+    throw new Error('useNavigation must be used within a VaultProvider');
+  }
+  return ctx;
+}
+
+export function useDrawer(): DrawerContextValue {
+  const ctx = useContext(DrawerContext);
+  if (!ctx) {
+    throw new Error('useDrawer must be used within a VaultProvider');
+  }
+  return ctx;
+}
+
+export function useVault(): VaultContextValue {
+  const data = useVaultData();
+  const nav = useNavigation();
+  const drawer = useDrawer();
+  const actions = useVaultActions();
+
+  return useMemo<VaultContextValue>(
+    () => ({
+      ...data,
+      ...nav,
+      ...drawer,
+      ...actions,
+    }),
+    [data, nav, drawer, actions],
+  );
 }

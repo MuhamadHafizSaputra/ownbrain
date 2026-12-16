@@ -18,8 +18,8 @@ export type EntityType = (typeof ENTITY_TYPES)[number];
 export const TAG_SCOPES = ['project', 'task', 'note'] as const;
 export type TagEntityScope = (typeof TAG_SCOPES)[number];
 
-export const DEFAULT_PROJECT_TAGS = ['Collegue', 'Project', 'Personal'] as const;
-export const DEFAULT_TASK_TAGS = ['Freelance', 'Competition', 'Internship', 'Scholarship'] as const;
+export const DEFAULT_PROJECT_TAGS = ['Work', 'Study', 'Personal'] as const;
+export const DEFAULT_TASK_TAGS = ['Deep Work', 'Admin', 'Research', 'Quick Win'] as const;
 export const DEFAULT_NOTE_TAGS = ['note', 'idea', 'meeting'] as const;
 
 const TagStringSchema = z.string().trim().min(1);
@@ -55,8 +55,11 @@ export const TaskFrontmatterSchema = z.object({
   reminder_at: z.string().nullable().default(null),
   reminder_sent: z.boolean().default(false),
   project_id: z.string().nullable().default(null),
+  project: z.string().nullable().default(null),
   sprint_id: z.string().nullable().default(null),
+  sprint: z.string().nullable().default(null),
   parent_task_id: z.string().nullable().default(null),
+  parent_task: z.string().nullable().default(null),
   tags: z.array(TagStringSchema).default([]),
   created_at: z.string().min(1),
   updated_at: z.string().min(1),
@@ -81,6 +84,10 @@ export const NoteFrontmatterSchema = z.object({
   title: z.string().trim().min(1),
   tags: z.array(TagStringSchema).default([]),
   project_ids: z.array(z.string().min(1)).default([]),
+  projects: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() ? [v] : v === null || v === '' ? [] : v),
+    z.array(z.string().min(1)).default([]),
+  ),
   created_at: z.string().min(1),
   updated_at: z.string().min(1),
 });
@@ -100,24 +107,43 @@ export type CreateProjectInput = z.infer<typeof CreateProjectInputSchema>;
 export const UpdateProjectInputSchema = CreateProjectInputSchema.partial();
 export type UpdateProjectInput = z.infer<typeof UpdateProjectInputSchema>;
 
-export const CreateTaskInputSchema = z.object({
+const CreateTaskBaseSchema = z.object({
   title: z.string().trim().min(1),
   judul: z.enum(TASK_JUDUL_VALUES).nullable().optional(),
+  status: z.enum(TASK_JUDUL_VALUES).nullable().optional(),
   priority: z.enum(PRIORITIES).nullable().optional(),
   due: z.string().nullable().optional(),
   due_end: z.string().nullable().optional(),
   reminder_at: z.string().nullable().optional(),
   reminder_sent: z.boolean().optional(),
   project_id: z.string().nullable().optional(),
+  project: z.string().nullable().optional(),
   sprint_id: z.string().nullable().optional(),
+  sprint: z.string().nullable().optional(),
   parent_task_id: z.string().nullable().optional(),
+  parent_task: z.string().nullable().optional(),
   tags: z.array(TagStringSchema).optional(),
   body: z.string().optional(),
 });
-export type CreateTaskInput = z.infer<typeof CreateTaskInputSchema>;
 
-export const UpdateTaskInputSchema = CreateTaskInputSchema.partial();
-export type UpdateTaskInput = z.infer<typeof UpdateTaskInputSchema>;
+function mapTaskStatusToJudul(value: unknown): unknown {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    if (record.judul === undefined && record.status !== undefined) {
+      const next: Record<string, unknown> = { ...record, judul: record.status };
+      delete next.status;
+      return next;
+    }
+  }
+  return value;
+}
+
+export const CreateTaskInputSchema = z.preprocess(mapTaskStatusToJudul, CreateTaskBaseSchema);
+export type CreateTaskInput = z.infer<typeof CreateTaskBaseSchema>;
+
+const UpdateTaskBaseSchema = CreateTaskBaseSchema.partial();
+export const UpdateTaskInputSchema = z.preprocess(mapTaskStatusToJudul, UpdateTaskBaseSchema);
+export type UpdateTaskInput = z.infer<typeof UpdateTaskBaseSchema>;
 
 export const CreateSprintInputSchema = z.object({
   title: z.string().trim().min(1),
@@ -135,6 +161,10 @@ export const CreateNoteInputSchema = z.object({
   title: z.string().trim().min(1),
   tags: z.array(TagStringSchema).optional(),
   project_ids: z.array(z.string().min(1)).optional(),
+  projects: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() ? [v] : v),
+    z.array(z.string().min(1)).optional(),
+  ),
   body: z.string().optional(),
 });
 export type CreateNoteInput = z.infer<typeof CreateNoteInputSchema>;
@@ -202,8 +232,8 @@ export interface TrashItem {
 }
 
 export interface VaultChangeEvent {
-  event: 'upsert' | 'delete' | 'rebuild' | 'tags' | 'reminder';
-  entity_type?: EntityType;
+  event: 'upsert' | 'delete' | 'rebuild' | 'tags' | 'reminder' | 'switched';
+  entity_type?: EntityType | 'vault';
   id?: string;
   file_path?: string;
   source: 'internal' | 'external' | 'mcp' | 'system';
@@ -245,11 +275,20 @@ export interface SystemInfo {
   last_indexed_at: string | null;
 }
 
+export interface SystemVaultConfig {
+  vault_path: string;
+  recent_vaults: string[];
+  config_path: string;
+  is_empty: boolean;
+  system_info: SystemInfo;
+}
+
 export interface ProjectFilter {
   status?: ProjectStatus;
   tag?: string;
   priority?: Priority;
   search?: string;
+  include_body?: boolean;
 }
 
 export interface TaskFilter {
@@ -263,23 +302,36 @@ export interface TaskFilter {
   due_to?: string;
   has_due?: boolean;
   search?: string;
+  include_body?: boolean;
 }
 
 export interface NoteFilter {
   tag?: string;
   project_id?: string;
   search?: string;
+  include_body?: boolean;
 }
 
 export interface SprintFilter {
   sprint_status?: SprintStatus;
   search?: string;
+  include_body?: boolean;
 }
 
 export interface CalendarQuery {
   start?: string;
   end?: string;
   include_done?: boolean;
+}
+
+export interface BacklinkItem {
+  source_type: EntityType;
+  source_id: string;
+  source_title: string;
+  source_file_path: string;
+  source_updated_at: string;
+  raw_target: string;
+  snippet: string;
 }
 
 export interface SaveAssetInput {
@@ -300,6 +352,7 @@ export interface IVaultEngine {
   init(): Promise<void>;
   close(): Promise<void>;
   rebuildIndex(): Promise<{ indexed: number; duration_ms: number }>;
+  syncAllHybridLinks(): { updated: number; skipped: number };
   getSystemInfo(): SystemInfo;
 
   listProjects(filter?: ProjectFilter): ProjectWithStats[];
@@ -312,7 +365,7 @@ export interface IVaultEngine {
   createTask(input: CreateTaskInput): Promise<TaskWithStats>;
   updateTask(id: string, patch: UpdateTaskInput): Promise<TaskWithStats>;
   linkSubtask(parentId: string, childId: string): Promise<TaskWithStats>;
-  getTodayTasks(date?: string): TaskWithStats[];
+  getTodayTasks(date?: string, options?: { include_body?: boolean }): TaskWithStats[];
   getCalendar(query?: CalendarQuery): CalendarResponse;
   getDueReminders(nowIso?: string): TaskWithStats[];
   markReminderSent(taskId: string): Promise<TaskWithStats>;
@@ -328,6 +381,7 @@ export interface IVaultEngine {
   updateSprint(id: string, patch: UpdateSprintInput): Promise<SprintWithStats>;
 
   searchVault(query: string, limit?: number): SearchResult[];
+  getBacklinks(type: EntityType, id: string): BacklinkItem[];
   deleteItem(type: EntityType, id: string): Promise<TrashItem>;
   listTrash(): TrashItem[];
   restoreTrashItem(trashId: string): Promise<{ type: EntityType; id: string; file_path: string }>;

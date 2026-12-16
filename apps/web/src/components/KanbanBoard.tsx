@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useState, type ReactNode } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -17,6 +17,10 @@ export interface KanbanColumnDef<T> {
   id: string;
   title: string;
   accentColor?: string;
+  columnBgClass?: string;
+  columnBorderClass?: string;
+  badgeClass?: string;
+  countLabel?: string;
   items: T[];
   emptyLabel?: string;
 }
@@ -24,14 +28,17 @@ export interface KanbanColumnDef<T> {
 export interface KanbanBoardProps<T extends { id: string }> {
   columns: KanbanColumnDef<T>[];
   getItemId?: (item: T) => string;
-  onMoveItem: (itemId: string, targetColumnId: string) => void | Promise<void>;
+  onMoveItem?: (itemId: string, targetColumnId: string) => void | Promise<void>;
   renderCard: (item: T) => ReactNode;
   onQuickCreate?: (columnId: string, title: string) => void | Promise<void>;
+  renderQuickComposer?: (opts: { columnId: string; onClose: () => void }) => ReactNode;
+  quickCreateLabel?: string;
   quickCreatePlaceholder?: string;
+  externalDndContext?: boolean;
   className?: string;
 }
 
-function DraggableKanbanCard({
+const DraggableKanbanCard = memo(function DraggableKanbanCard({
   id,
   columnId,
   children,
@@ -57,24 +64,28 @@ function DraggableKanbanCard({
       style={style}
       {...listeners}
       {...attributes}
-      className={`touch-none transition-opacity duration-150 ${isDragging ? 'opacity-35' : 'opacity-100'}`}
+      className={`touch-none transition-opacity duration-150 ${isDragging ? 'opacity-35' : 'sb-card-vis opacity-100'}`}
     >
       {children}
     </div>
   );
-}
+});
 
 function DroppableKanbanColumn<T extends { id: string }>({
   column,
   getId,
   renderCard,
   onQuickCreate,
+  renderQuickComposer,
+  quickCreateLabel,
   quickCreatePlaceholder,
 }: {
   column: KanbanColumnDef<T>;
   getId: (item: T) => string;
   renderCard: (item: T) => ReactNode;
   onQuickCreate?: (columnId: string, title: string) => void | Promise<void>;
+  renderQuickComposer?: (opts: { columnId: string; onClose: () => void }) => ReactNode;
+  quickCreateLabel: string;
   quickCreatePlaceholder: string;
 }) {
   const { setNodeRef, isOver } = useDroppable({
@@ -82,9 +93,16 @@ function DroppableKanbanColumn<T extends { id: string }>({
     data: { columnId: column.id },
   });
 
-  const [adding, setAdding] = useState(false);
+  const [addingAt, setAddingAt] = useState<'top' | 'bottom' | null>(null);
   const [title, setTitle] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const canQuickCreate = Boolean(renderQuickComposer || onQuickCreate);
+
+  const handleCancel = () => {
+    setAddingAt(null);
+    setTitle('');
+  };
 
   const handleSubmit = async () => {
     const trimmed = title.trim();
@@ -95,43 +113,131 @@ function DroppableKanbanColumn<T extends { id: string }>({
     try {
       await onQuickCreate(column.id, trimmed);
       setTitle('');
-      setAdding(false);
+      setAddingAt(null);
     } finally {
       setSubmitting(false);
     }
   };
 
+  const renderBuiltinComposer = (position: 'top' | 'bottom') => (
+    <div
+      key={position}
+      className="rounded-[6px] border border-[#3a3a3a] bg-[#252525] p-2.5"
+    >
+      <input
+        type="text"
+        autoFocus
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            void handleSubmit();
+          } else if (e.key === 'Escape') {
+            handleCancel();
+          }
+        }}
+        placeholder={quickCreatePlaceholder}
+        className="w-full bg-transparent text-[13px] text-[#e8e8e8] placeholder-[#6b6b6b] focus:outline-none"
+      />
+      <div className="mt-2 flex items-center justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={handleCancel}
+          className="rounded-[4px] p-1 text-[#9b9b9b] transition-colors duration-120 hover:bg-white/[0.06] hover:text-[#e8e8e8]"
+          aria-label="Cancel quick add"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+        <button
+          type="button"
+          disabled={!title.trim() || submitting}
+          onClick={() => void handleSubmit()}
+          className="rounded-[4px] bg-[#2383e2] px-2.5 py-1 text-[11px] font-medium text-white transition-colors duration-120 hover:bg-[#1b74ce] disabled:opacity-40"
+        >
+          Add
+        </button>
+      </div>
+    </div>
+  );
+
+  const renderComposerForPosition = (position: 'top' | 'bottom') => {
+    if (renderQuickComposer) {
+      return (
+        <div key={position}>
+          {renderQuickComposer({ columnId: column.id, onClose: handleCancel })}
+        </div>
+      );
+    }
+    return renderBuiltinComposer(position);
+  };
+
+  const bgClass = column.columnBgClass ?? 'bg-[#202020]';
+  const borderClass = isOver
+    ? 'border-[#2383e2]/70 ring-1 ring-[#2383e2]/40'
+    : (column.columnBorderClass ?? 'border-[#2f2f2f]');
+
   return (
     <div
       ref={setNodeRef}
-      className={`flex min-h-[260px] w-[290px] shrink-0 flex-col rounded-lg border p-3.5 transition-colors duration-state-change ease-state-change ${
-        isOver
-          ? 'border-dark-tertiary/60 bg-dark-surface/50'
-          : 'border-light-surface/20 bg-dark-surface/35'
-      }`}
+      data-testid={`kanban-column-${column.id}`}
+      className={`flex min-h-[260px] w-[280px] shrink-0 flex-col rounded-[6px] border p-2.5 transition-colors duration-120 ${bgClass} ${borderClass}`}
     >
-      <div className="flex items-center justify-between px-0.5 pb-3">
-        <div className="flex min-w-0 items-center gap-2">
-          {column.accentColor && (
+      <div className="flex items-center justify-between gap-2 px-0.5 pb-2.5">
+        <div className="flex min-w-0 items-center gap-1.5">
+          {column.badgeClass ? (
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
-              style={{ backgroundColor: column.accentColor }}
-            />
+              className={`inline-flex min-w-0 items-center gap-1.5 rounded-[4px] px-2 py-0.5 text-[12px] font-medium ${column.badgeClass}`}
+            >
+              {column.accentColor && (
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: column.accentColor }}
+                />
+              )}
+              <span className="truncate">{column.title}</span>
+            </span>
+          ) : (
+            <>
+              {column.accentColor && (
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: column.accentColor }}
+                />
+              )}
+              <span className="truncate text-[12px] font-semibold text-[#e8e8e8]">
+                {column.title}
+              </span>
+            </>
           )}
-          <span className="truncate font-title text-title-md text-light-surface">
-            {column.title}
+          <span className="shrink-0 px-1 text-[11px] font-medium tabular-nums text-[#9b9b9b]">
+            {column.countLabel ?? column.items.length}
           </span>
         </div>
-        <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 font-body text-label-sm tabular-nums text-light-surface">
-          {column.items.length}
-        </span>
+
+        {canQuickCreate && (
+          <button
+            type="button"
+            onClick={() => setAddingAt('top')}
+            title={quickCreateLabel}
+            aria-label={`Add ${quickCreateLabel} to ${column.title}`}
+            data-testid={`kanban-header-add-${column.id}`}
+            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] text-[#9b9b9b] transition-colors duration-120 hover:bg-white/[0.06] hover:text-[#e8e8e8]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5">
+      <div className="flex flex-1 flex-col gap-2">
+        {canQuickCreate && addingAt === 'top' && renderComposerForPosition('top')}
+
         {column.items.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center px-3 py-6 text-center text-label-sm text-light-surface/60">
-            {column.emptyLabel ?? 'Drop items here'}
-          </div>
+          addingAt !== 'top' && (
+            <div className="flex flex-1 items-center justify-center px-3 py-6 text-center text-[11px] text-[#6b6b6b]">
+              {column.emptyLabel ?? 'Drop items here'}
+            </div>
+          )
         ) : (
           column.items.map((item) => {
             const itemId = getId(item);
@@ -143,57 +249,19 @@ function DroppableKanbanColumn<T extends { id: string }>({
           })
         )}
 
-        {onQuickCreate && (
+        {canQuickCreate && (
           <div className="mt-auto pt-1">
-            {adding ? (
-              <div className="rounded-lg border border-light-surface/20 bg-dark-surface/55 p-2.5">
-                <input
-                  type="text"
-                  autoFocus
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      void handleSubmit();
-                    } else if (e.key === 'Escape') {
-                      setAdding(false);
-                      setTitle('');
-                    }
-                  }}
-                  placeholder={quickCreatePlaceholder}
-                  className="w-full bg-transparent text-body-md text-light-surface placeholder-light-surface/60 focus:outline-none"
-                />
-                <div className="mt-2 flex items-center justify-end gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAdding(false);
-                      setTitle('');
-                    }}
-                    className="rounded p-1 text-light-surface/75 transition-colors duration-state-change hover:bg-light-surface/15 hover:text-light-surface"
-                    aria-label="Cancel quick add"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={!title.trim() || submitting}
-                    onClick={() => void handleSubmit()}
-                    className="rounded-full bg-light-surface px-3 py-1 text-label-sm font-medium text-light-on-surface transition-colors duration-state-change hover:bg-light-surface/90 disabled:opacity-40"
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
+            {addingAt === 'bottom' ? (
+              renderComposerForPosition('bottom')
             ) : (
               <button
                 type="button"
-                onClick={() => setAdding(true)}
-                className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 font-body text-label-lg text-light-surface/85 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
+                onClick={() => setAddingAt('bottom')}
+                data-testid={`kanban-bottom-add-${column.id}`}
+                className="flex w-full items-center gap-1.5 rounded-[6px] px-2 py-1.5 text-[12px] text-[#9b9b9b] transition-colors duration-120 hover:bg-white/[0.05] hover:text-[#e8e8e8]"
               >
                 <Plus className="h-3.5 w-3.5" />
-                New
+                {quickCreateLabel}
               </button>
             )}
           </div>
@@ -209,7 +277,10 @@ export function KanbanBoard<T extends { id: string }>({
   onMoveItem,
   renderCard,
   onQuickCreate,
+  renderQuickComposer,
+  quickCreateLabel = 'New',
   quickCreatePlaceholder = 'Title...',
+  externalDndContext = false,
   className = '',
 }: KanbanBoardProps<T>) {
   const getId = useMemo(() => getItemId ?? ((item: T) => item.id), [getItemId]);
@@ -256,10 +327,31 @@ export function KanbanBoard<T extends { id: string }>({
       ? overId
       : itemColumnMap.get(overId)?.columnId;
 
-    if (targetColumnId && targetColumnId !== sourceEntry.columnId) {
+    if (targetColumnId && targetColumnId !== sourceEntry.columnId && onMoveItem) {
       void onMoveItem(draggedId, targetColumnId);
     }
   };
+
+  const columnsGrid = (
+    <div className={`flex gap-3 overflow-x-auto pb-3 ${className}`}>
+      {columns.map((column) => (
+        <DroppableKanbanColumn
+          key={column.id}
+          column={column}
+          getId={getId}
+          renderCard={renderCard}
+          onQuickCreate={onQuickCreate}
+          renderQuickComposer={renderQuickComposer}
+          quickCreateLabel={quickCreateLabel}
+          quickCreatePlaceholder={quickCreatePlaceholder}
+        />
+      ))}
+    </div>
+  );
+
+  if (externalDndContext) {
+    return columnsGrid;
+  }
 
   return (
     <DndContext
@@ -269,22 +361,11 @@ export function KanbanBoard<T extends { id: string }>({
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveId(null)}
     >
-      <div className={`flex gap-4 overflow-x-auto pb-3 ${className}`}>
-        {columns.map((column) => (
-          <DroppableKanbanColumn
-            key={column.id}
-            column={column}
-            getId={getId}
-            renderCard={renderCard}
-            onQuickCreate={onQuickCreate}
-            quickCreatePlaceholder={quickCreatePlaceholder}
-          />
-        ))}
-      </div>
+      {columnsGrid}
 
       <DragOverlay>
         {activeEntry ? (
-          <div className="w-[265px] rotate-[0.5deg] opacity-95 shadow-2xl">
+          <div className="w-[260px] rounded-[6px] opacity-95 shadow-xl">
             {renderCard(activeEntry.item)}
           </div>
         ) : null}

@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import {
   getTempVaultPath,
   localTodayIso,
+  navigateViaSidebar,
   saveNamedScreenshot,
 } from './helpers';
 
@@ -18,45 +19,42 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
 
     // --- Projects: Plan -> Board / Archive, Active -> Board / Active / All + + New ---
-    const planBar = page.locator('div', { has: page.locator('span', { hasText: /^Plan$/ }) });
-    await page.getByRole('button', { name: 'Board' }).first().click(); // Plan -> Board
-    const personalCol = page
-      .locator('div.flex.min-h-\\[260px\\]')
-      .filter({ has: page.locator('span', { hasText: /^Personal$/ }) })
-      .first();
+    const planSection = page.locator('section[aria-label="Plan"]');
+    const activeSection = page.locator('section[aria-label="Active"]');
+    await planSection.getByRole('tab', { name: 'Board', exact: true }).click();
+    const personalCol = planSection.getByTestId('kanban-column-plan-tag:Personal');
     await expect(personalCol).toBeVisible();
-    await personalCol.getByRole('button', { name: 'New', exact: true }).click();
-    await personalCol.getByPlaceholder('New planning project...').fill('Plan Personal Proj');
+    await personalCol.getByRole('button', { name: 'New project', exact: true }).click();
+    await personalCol.getByPlaceholder('Project name...').fill('Plan Personal Proj');
     await personalCol.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(personalCol.getByText('Plan Personal Proj')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Archive', exact: true }).click(); // Plan -> Archive
-    const archiveCol = page
-      .locator('div.flex.min-h-\\[260px\\]')
-      .filter({ has: page.locator('span', { hasText: /^Project$/ }) })
-      .first();
-    await archiveCol.getByRole('button', { name: 'New', exact: true }).click();
-    await archiveCol.getByPlaceholder('New archived project...').fill('Archived Vault Proj');
+    await planSection.getByRole('tab', { name: 'Archive', exact: true }).click();
+    const archiveCol = planSection.getByTestId('kanban-column-plan-archive:Work');
+    await archiveCol.getByRole('button', { name: 'New project', exact: true }).click();
+    await archiveCol.getByPlaceholder('Project name...').fill('Archived Vault Proj');
     await archiveCol.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(archiveCol.getByText('Archived Vault Proj')).toBeVisible();
 
-    // Active -> Board
-    await page.getByRole('button', { name: 'Board' }).nth(1).click();
+    // Switch Plan back to Board and verify both Plan & Active boards are visible
+    await planSection.getByRole('tab', { name: 'Board', exact: true }).click();
+    await activeSection.getByRole('tab', { name: 'Board', exact: true }).click();
     await expect(page.getByText('Test Project A').first()).toBeVisible();
     await expect(page.getByText('Plan Personal Proj').first()).toBeVisible();
     // Screenshot 2: Projects Kanban board
     await saveNamedScreenshot(page, '02-projects-board.png');
 
     // Active -> Active table
-    await page.getByRole('button', { name: 'Active', exact: true }).click();
-    await expect(page.getByText('Plan Personal Proj').first()).toBeVisible();
+    await activeSection.getByRole('tab', { name: 'Active', exact: true }).click();
+    await expect(activeSection.getByText('Plan Personal Proj').first()).toBeVisible();
 
     // Active -> All table (shows Archived too)
-    await page.getByRole('button', { name: 'All', exact: true }).click();
-    await expect(page.getByText('Archived Vault Proj').first()).toBeVisible();
+    await activeSection.getByRole('tab', { name: 'All', exact: true }).click();
+    await expect(activeSection.getByText('Archived Vault Proj').first()).toBeVisible();
 
     // Verify inline table editing + '+ Create new tag' persisted in .second-brain.json
-    const planRow = page.locator('tbody tr', { hasText: 'Plan Personal Proj' }).first();
+    const planRow = activeSection.locator('tbody tr', { hasText: 'Plan Personal Proj' }).first();
+    await planRow.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await planRow.getByRole('button', { name: 'Personal', exact: true }).click();
     await page.getByPlaceholder('+ Create new tag...').fill('e2e-custom-tag');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -71,13 +69,16 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
 
     // Dismiss any open popover
     await page.keyboard.press('Escape');
-    void planBar;
 
-    // --- Sprints: create Current & Next sprints + Backlog assignment ---
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Sprints/ }).click();
+    // --- Sprints: Sprint Planning default, create Current & Next sprints + Backlog assignment ---
+    await navigateViaSidebar(page, 'Sprints');
     await expect(page.getByRole('heading', { name: 'Sprints' })).toBeVisible();
+    await expect(
+      page.getByRole('tab', { name: 'Sprint Planning', exact: true }),
+    ).toHaveAttribute('aria-selected', 'true');
 
-    // Create Current Sprint from empty state button
+    // Create Current Sprint from Current Sprint empty state button
+    await page.getByRole('tab', { name: 'Current Sprint', exact: true }).click();
     await page.getByRole('button', { name: 'Create Current Sprint' }).click();
     await expect(page.getByText('Sprint 1').first()).toBeVisible();
 
@@ -97,76 +98,240 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await expect(betaBacklogRow).toBeVisible();
     await betaBacklogRow.getByLabel('Assign sprint for Beta Task 1').selectOption({ index: 1 });
 
-    // Check Current Sprint tab (Board & Table, By Judul & By Project)
-    await page.getByRole('tab', { name: 'Current Sprint' }).click();
+    // Check Current Sprint tab (Board & Table, By Status & By Project)
+    await page.getByRole('tab', { name: 'Current Sprint', exact: true }).click();
     await expect(page.getByText('Beta Task 1').first()).toBeVisible();
-    // Screenshot 6: Botanical Glass Sprints view
+    // Screenshot 6: Sprints view
     await saveNamedScreenshot(page, '06-sprints.png');
     await page.getByRole('button', { name: 'By Project' }).click();
     await page.getByRole('button', { name: 'Table', exact: true }).click();
     await expect(page.getByText('Beta Task 1').first()).toBeVisible();
 
-    // --- Tasks: Today, By project, Completed Tasks, All tasks, Calendar + Side-Peek + Open Full Page ---
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Tasks/ }).click();
+    // --- Tasks: Calendar-first, By Project, Completed Tasks, All Tasks, No Date popover + Side-Peek ---
+    await navigateViaSidebar(page, 'Tasks');
     await expect(page.getByRole('heading', { name: 'Tasks' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Calendar', exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
 
-    // Create today tasks in different statuses (To-do, In Progress, Done, Archived) via Today tab
-    await page.getByRole('tab', { name: 'Today', exact: true }).click();
+    // Create today tasks via All Tasks tab + schedule via No Date popover Today button
+    await page.getByRole('tab', { name: 'All Tasks', exact: true }).click();
 
-    const addTodayTask = async (title: string, targetJudul?: 'In Progress' | 'Done' | 'Archived') => {
-      await page.getByRole('button', { name: 'New', exact: true }).click();
-      await page.getByPlaceholder('Add task due today...').fill(title);
+    const addTaskAndSetStatus = async (
+      title: string,
+      targetStatus?: 'In Progress' | 'Done' | 'Archived',
+    ) => {
+      await page.getByRole('button', { name: 'New task', exact: true }).click();
+      await page.getByPlaceholder('New task...').fill(title);
       await page.getByRole('button', { name: 'Add', exact: true }).click();
       const row = page.locator('tbody tr', { hasText: title }).first();
       await expect(row).toBeVisible();
-      if (targetJudul) {
+      if (targetStatus) {
         await row.getByRole('button', { name: 'To-do', exact: true }).click();
-        await page.getByRole('button', { name: targetJudul, exact: true }).last().click();
+        await page.getByRole('button', { name: targetStatus, exact: true }).last().click();
       }
     };
 
     // Add in reverse logical order so logical sorting (To-do -> In Progress -> Done) is genuinely tested!
-    await addTodayTask('Today Done Task', 'Done');
-    await addTodayTask('Today InProgress Task', 'In Progress');
-    await addTodayTask('Today Todo Task');
-    await addTodayTask('Today Archived Task', 'Archived');
+    await addTaskAndSetStatus('Today Done Task', 'Done');
+    await addTaskAndSetStatus('Today InProgress Task', 'In Progress');
+    await addTaskAndSetStatus('Today Todo Task');
+    await addTaskAndSetStatus('Today Archived Task', 'Archived');
 
-    // Verify By project tab
-    await page.getByRole('tab', { name: 'By project' }).click();
+    // Schedule those 4 tasks to Today using the No Date popover
+    await page.getByTestId('no-date-toggle').click();
+    const noDatePopover = page.getByTestId('no-date-popover');
+    await expect(noDatePopover).toBeVisible();
+    for (const title of [
+      'Today Done Task',
+      'Today InProgress Task',
+      'Today Todo Task',
+      'Today Archived Task',
+    ]) {
+      const card = noDatePopover.locator('div.sb-card-vis', { hasText: title }).first();
+      await expect(card).toBeVisible();
+      await card.getByRole('button', { name: 'Today', exact: true }).click();
+    }
+    await page.keyboard.press('Escape');
+    await expect(noDatePopover).toHaveCount(0);
+
+    // Verify By Project tab
+    await page.getByRole('tab', { name: 'By Project', exact: true }).click();
     await expect(page.getByText('Alpha Task 1').first()).toBeVisible();
     await expect(page.getByText('Beta Task 1').first()).toBeVisible();
 
     // Verify Completed Tasks tab
-    await page.getByRole('tab', { name: 'Completed Tasks' }).click();
+    await page.getByRole('tab', { name: 'Completed Tasks', exact: true }).click();
     await expect(page.getByText('Alpha Task 1').first()).toBeVisible();
     await expect(page.getByText('Today Done Task').first()).toBeVisible();
 
-    // Verify All tasks tab
-    await page.getByRole('tab', { name: 'All tasks' }).click();
+    // Verify All Tasks tab
+    await page.getByRole('tab', { name: 'All Tasks', exact: true }).click();
     await expect(page.getByText('Today Todo Task').first()).toBeVisible();
 
-    // Verify Calendar tab (FullCalendar + No Date drawer + dateClick + Side-Peek Drawer + Open Full Page)
+    // Verify Calendar tab (FullCalendar + No Date popover toggle + dateClick + Side-Peek Drawer + Open Full Page)
     await page.getByRole('tab', { name: 'Calendar', exact: true }).click();
     await expect(page.locator('.fc')).toBeVisible();
-    await expect(page.getByText('No Date')).toBeVisible();
+    await expect(page.getByTestId('no-date-toggle')).toBeVisible();
 
-    // Click an empty day cell (tomorrow) in FullCalendar to create a dated task without hitting existing events
+    // Click an empty day cell (tomorrow) in FullCalendar -> creates task and opens Center Peek Modal over Calendar
     const tomorrow = new Date(Date.now() + 86_400_000);
     const tomorrowStr = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, '0')}-${String(tomorrow.getDate()).padStart(2, '0')}`;
     const targetDayCell = page.locator(`.fc-daygrid-day[data-date="${tomorrowStr}"] .fc-daygrid-day-top`);
     await targetDayCell.click();
-    await page.getByPlaceholder('Task title...').fill('Calendar Sprint Meeting');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
     void today;
 
+    const centerModal = page.getByTestId('center-task-modal');
+    await expect(centerModal).toBeVisible();
+    await expect(page.locator('.fc')).toBeVisible();
+
+    const modalTitleInput = centerModal.getByPlaceholder('Task name');
+    await expect(modalTitleInput).toHaveValue('Untitled');
+    await modalTitleInput.fill('Calendar Sprint Meeting');
+    await modalTitleInput.press('Enter');
+
+    // Set Priority = High and Project = Test Project A inside Center Peek Modal
+    await centerModal.getByRole('button', { name: 'None', exact: true }).click();
+    await page.getByRole('button', { name: 'High', exact: true }).last().click();
+    await centerModal.getByLabel('Project').selectOption({ label: 'Test Project A' });
+
+    await centerModal.getByRole('button', { name: 'Close modal' }).click();
+    await expect(centerModal).toHaveCount(0);
+
+    // Rich Calendar Task Card shows Title, Project, Priority, and Status
     const calEvent = page.locator('.fc-event', { hasText: 'Calendar Sprint Meeting' }).first();
     await expect(calEvent).toBeVisible();
+    await expect(calEvent).toContainText('Test Project A');
+    await expect(calEvent).toContainText('High');
+    await expect(calEvent).toContainText('To-do');
 
-    // Click event to open Side-Peek Drawer
-    await calEvent.click();
+    // Drag-to-reschedule: mirror must track pointer without GlassWindow offset, and drop must not spawn Untitled tasks
+    const sourceEventBox = await calEvent.boundingBox();
+    expect(sourceEventBox).not.toBeNull();
+
+    const dropDayCell = page
+      .locator(`.fc-daygrid-day:not([data-date="${tomorrowStr}"]):not([data-date="${today}"])`)
+      .nth(10);
+    const dropTargetDate = await dropDayCell.getAttribute('data-date');
+    expect(dropTargetDate).toBeTruthy();
+    const dropCellBox = await dropDayCell.boundingBox();
+    expect(dropCellBox).not.toBeNull();
+
+    const dragStartX = sourceEventBox!.x + sourceEventBox!.width / 2;
+    const dragStartY = sourceEventBox!.y + sourceEventBox!.height / 2;
+    const dragEndX = dropCellBox!.x + dropCellBox!.width / 2;
+    const dragEndY = dropCellBox!.y + dropCellBox!.height / 2;
+
+    await page.mouse.move(dragStartX, dragStartY);
+    await page.mouse.down();
+    await page.mouse.move(dragEndX, dragEndY, { steps: 12 });
+
+    const dragMirror = page.locator('.fc-event-dragging').first();
+    await expect(dragMirror).toBeVisible();
+    const mirrorBox = await dragMirror.boundingBox();
+    expect(mirrorBox).not.toBeNull();
+    const mirrorCenterX = mirrorBox!.x + mirrorBox!.width / 2;
+    const mirrorCenterY = mirrorBox!.y + mirrorBox!.height / 2;
+    expect(Math.abs(mirrorCenterX - dragEndX)).toBeLessThanOrEqual(60);
+    expect(Math.abs(mirrorCenterY - dragEndY)).toBeLessThanOrEqual(60);
+
+    await page.mouse.up();
+
+    // Verify task moved to dropTargetDate and zero Untitled tasks were created
+    const movedEventInTargetCell = page
+      .locator(`.fc-daygrid-day[data-date="${dropTargetDate}"] .fc-event`, {
+        hasText: 'Calendar Sprint Meeting',
+      })
+      .first();
+    await expect(movedEventInTargetCell).toBeVisible();
+    await expect(page.locator('.fc-event', { hasText: /^Untitled/ })).toHaveCount(0);
+    expect(
+      fs
+        .readdirSync(path.join(getTempVaultPath(), 'tasks'))
+        .filter((f) => /^Untitled/i.test(f)),
+    ).toHaveLength(0);
+
+    // Wait past the 500ms post-drag cooldown, then click an empty day cell and press Escape without editing -> untouched draft is auto-discarded
+    await page.waitForTimeout(550);
+    const emptyDayTop = page
+      .locator(
+        `.fc-daygrid-day:not([data-date="${dropTargetDate}"]):not([data-date="${today}"]) .fc-daygrid-day-top`,
+      )
+      .first();
+    await emptyDayTop.click();
+    await expect(centerModal).toBeVisible();
+    await expect(centerModal.getByPlaceholder('Task name')).toHaveValue('Untitled');
+    await page.keyboard.press('Escape');
+    await expect(centerModal).toHaveCount(0);
+
+    await expect(page.locator('.fc-event', { hasText: /^Untitled/ })).toHaveCount(0);
+    await expect
+      .poll(() =>
+        fs
+          .readdirSync(path.join(getTempVaultPath(), 'tasks'))
+          .filter((f) => /^Untitled/i.test(f)),
+      )
+      .toHaveLength(0);
+
+    // Click event to open Center Peek Modal without changing page, then hand off to Side-Peek Drawer
+    const openSidePeekFromEvent = async () => {
+      await calEvent.click();
+      await expect(centerModal).toBeVisible();
+      await expect(centerModal.getByPlaceholder('Task name')).toHaveValue(
+        'Calendar Sprint Meeting',
+      );
+      await centerModal.getByRole('button', { name: 'Side Peek' }).click();
+      await expect(centerModal).toHaveCount(0);
+    };
+
+    await openSidePeekFromEvent();
     const drawer = page.getByLabel('Side peek drawer');
     await expect(drawer).toBeVisible();
     await expect(drawer.getByPlaceholder('Task name')).toHaveValue('Calendar Sprint Meeting');
+
+    // Verify Side Peek is non-blocking (no full-screen backdrop) & main page stays clickable
+    expect(await drawer.evaluate((el) => el.parentElement === document.body)).toBe(true);
+    // Verify Side Peek drawer uses zero GPU backdrop-filter blur
+    expect(await drawer.evaluate((el) => getComputedStyle(el).backdropFilter)).toBe('none');
+    await page.getByRole('tab', { name: 'By Project', exact: true }).click();
+    await expect(page.getByText('Unassigned Project')).toBeVisible();
+    await expect(drawer).toBeVisible();
+    await page.getByRole('tab', { name: 'Calendar', exact: true }).click();
+    await expect(page.locator('.fc')).toBeVisible();
+    await expect(drawer).toBeVisible();
+
+    // Verify single-column task properties (Status, Due, Project, Reminder, Priority) + collapsible extras
+    const primaryKeys = ['judul', 'due', 'project', 'reminder', 'priority'] as const;
+    const primaryBoxes: Array<{ x: number; y: number }> = [];
+    for (const key of primaryKeys) {
+      const row = drawer.getByTestId(`prop-row-${key}`);
+      await expect(row).toBeVisible();
+      const box = await row.boundingBox();
+      expect(box).not.toBeNull();
+      primaryBoxes.push({ x: box!.x, y: box!.y });
+    }
+    for (let i = 1; i < primaryBoxes.length; i += 1) {
+      expect(Math.abs(primaryBoxes[i].x - primaryBoxes[0].x)).toBeLessThanOrEqual(4);
+      expect(primaryBoxes[i].y).toBeGreaterThan(primaryBoxes[i - 1].y);
+    }
+
+    await expect(drawer.getByTestId('task-more-properties')).toHaveCount(0);
+    await expect(drawer.getByLabel('Sprint')).toHaveCount(0);
+    const toggleMoreProps = drawer.getByTestId('toggle-more-properties');
+    await expect(toggleMoreProps).toContainText('5 more properties');
+    await toggleMoreProps.click();
+
+    const moreProps = drawer.getByTestId('task-more-properties');
+    await expect(moreProps).toBeVisible();
+    await expect(moreProps.getByText('Due End', { exact: true })).toBeVisible();
+    await expect(moreProps.getByText('Project Rollup', { exact: true })).toBeVisible();
+    await expect(moreProps.getByLabel('Sprint')).toBeVisible();
+    await expect(moreProps.getByLabel('Parent-task')).toBeVisible();
+    await expect(moreProps.getByText('Tags', { exact: true })).toBeVisible();
+
+    await toggleMoreProps.click();
+    await expect(drawer.getByTestId('task-more-properties')).toHaveCount(0);
 
     // Capture Screenshot 4: Tasks Calendar + Side-Peek Drawer
     await saveNamedScreenshot(page, '04-tasks-calendar-drawer.png');
@@ -201,7 +366,7 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     // Close and reopen drawer -> resized width persists
     await drawer.getByRole('button', { name: 'Close drawer' }).click();
     await expect(drawer).toHaveCount(0);
-    await calEvent.click();
+    await openSidePeekFromEvent();
     await expect(drawer).toBeVisible();
     const reopenedDrawerBox = await drawer.boundingBox();
     expect(reopenedDrawerBox).not.toBeNull();
@@ -217,7 +382,7 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
 
     await drawer.getByRole('button', { name: 'Close drawer' }).click();
     await expect(drawer).toHaveCount(0);
-    await calEvent.click();
+    await openSidePeekFromEvent();
     await expect(drawer).toBeVisible();
     const leftReopenedBox = await drawer.boundingBox();
     expect(leftReopenedBox).not.toBeNull();
@@ -265,20 +430,19 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await expect(page.getByRole('button', { name: 'Back to Tasks' })).toBeVisible();
     await expect(page.getByPlaceholder('Task name')).toHaveValue('Calendar Sprint Meeting');
 
-    // --- Second Brain root dashboard ---
-    await page.locator('header').getByRole('button', { name: 'Second Brain' }).click();
-    await expect(page.getByRole('heading', { name: /Second Brain/ })).toBeVisible();
+    // --- OwnBrain root dashboard ---
+    await navigateViaSidebar(page, 'OwnBrain');
+    await expect(page.getByRole('heading', { name: /OwnBrain/ })).toBeVisible();
 
-    const dailyTasksSection = page.locator('section', {
-      has: page.getByRole('heading', { name: 'daily tasks' }),
-    });
+    const dailyTasksSection = page.locator('section[aria-label="Daily Tasks"]');
     await expect(dailyTasksSection).toBeVisible();
+    await dailyTasksSection.getByRole('tab', { name: /^All Today/ }).click();
     // Must exclude Archived task
     await expect(dailyTasksSection.getByText('Today Archived Task')).toHaveCount(0);
 
     // Verify logical sort order: To-do -> In Progress -> Done
     const dailyTaskNames = await dailyTasksSection
-      .locator('div.divide-y > div > button')
+      .locator('tbody tr td:first-child button:first-child')
       .allTextContents();
     const todoIdx = dailyTaskNames.indexOf('Today Todo Task');
     const inProgIdx = dailyTaskNames.indexOf('Today InProgress Task');
@@ -288,68 +452,50 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     expect(doneIdx).toBeGreaterThan(inProgIdx);
 
     // Verify active items (sprints) section shows Sprint 1 (Current) before Sprint 2 (Next)
-    const activeItemsSection = page.locator('section', {
-      has: page.getByRole('heading', { name: 'active items' }),
-    });
-    const sprintRows = await activeItemsSection.locator('tbody tr td:first-child button').allTextContents();
+    const activeItemsSection = page.locator('section[aria-label="Active Items"]');
+    const sprintRows = await activeItemsSection
+      .locator('tbody tr td:first-child button:first-child')
+      .allTextContents();
     expect(sprintRows[0]).toBe('Sprint 1');
     expect(sprintRows[1]).toBe('Sprint 2');
 
-    // Capture Screenshot 1: Second Brain Botanical Glass Dashboard
+    // Capture Screenshot 1: OwnBrain Dashboard
     await saveNamedScreenshot(page, '01-dashboard.png');
 
-    // --- Dashboard Quick-Capture: Task / Note / Project -> exact <Title>.md + live UI ---
-    const quickInput = page.getByTestId('quick-capture-input');
-    const quickSubmit = page.getByTestId('quick-capture-submit');
-    await expect(quickInput).toBeVisible();
-
-    await page.getByTestId('quick-capture-mode-task').click();
-    await quickInput.fill('Quick Capture Task');
-    await quickSubmit.click();
+    // --- Dashboard Inline + New task on Daily Tasks -> exact <Title>.md + live UI ---
+    await dailyTasksSection.getByRole('tab', { name: /^Today / }).click();
+    await dailyTasksSection.getByRole('button', { name: 'New task', exact: true }).click();
+    const inlineTaskInput = dailyTasksSection.getByPlaceholder('New task due today...');
+    await expect(inlineTaskInput).toBeVisible();
+    await inlineTaskInput.fill('Quick Capture Task');
+    await inlineTaskInput.press('Enter');
     await expect(dailyTasksSection.getByText('Quick Capture Task')).toBeVisible();
     await expect
       .poll(() => fs.existsSync(path.join(getTempVaultPath(), 'tasks', 'Quick Capture Task.md')))
       .toBe(true);
 
-    await page.getByTestId('quick-capture-mode-note').click();
-    await quickInput.fill('Quick Capture Note');
-    await quickSubmit.click();
-    await expect
-      .poll(() => fs.existsSync(path.join(getTempVaultPath(), 'notes', 'Quick Capture Note.md')))
-      .toBe(true);
-
-    await page.getByTestId('quick-capture-mode-project').click();
-    await quickInput.fill('Quick Capture Project');
-    await quickSubmit.click();
-    await expect
-      .poll(() =>
-        fs.existsSync(path.join(getTempVaultPath(), 'projects', 'Quick Capture Project.md')),
-      )
-      .toBe(true);
-
-    // --- Notes: Recently edited, By Projects, Table by category ---
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Notes/ }).click();
+    // --- Notes: Recent, Projects, By Tag ---
+    await navigateViaSidebar(page, 'Notes');
     await expect(page.getByRole('heading', { name: 'Notes' })).toBeVisible();
-    await expect(page.getByText('Quick Capture Note').first()).toBeVisible();
 
     await page.getByRole('button', { name: 'New note', exact: true }).click();
     await page.getByPlaceholder('Note title...').fill('Meeting Architecture Note');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText('Meeting Architecture Note').first()).toBeVisible();
 
-    await page.getByRole('tab', { name: 'By Projects' }).click();
+    await page.getByRole('tab', { name: 'Projects', exact: true }).click();
     await expect(page.getByText('Unlinked Notes')).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Table by category' }).click();
+    await page.getByRole('tab', { name: 'By Tag', exact: true }).click();
     await expect(page.getByText('Meeting Architecture Note').first()).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Recently edited' }).click();
+    await page.getByRole('tab', { name: 'Recent', exact: true }).click();
     await expect(page.getByText('Meeting Architecture Note').first()).toBeVisible();
-    // Screenshot 5: Botanical Glass Notes table view
+    // Screenshot 5: Notes list view
     await saveNamedScreenshot(page, '05-notes.png');
 
-    // --- Ctrl+K Search Palette (via TopNavPill button + keyboard) ---
-    await page.locator('header button[aria-label="Search vault"]').click();
+    // --- Ctrl+K Search Palette (via utility bar button + keyboard) ---
+    await page.getByRole('button', { name: 'Search vault' }).click();
     const searchInput = page.getByPlaceholder(
       'Search projects, tasks, notes, sprints, or create new...',
     );
@@ -368,26 +514,33 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await hitBtn.click();
     await expect(page.getByPlaceholder('Project name...')).toHaveValue('Test Project A');
 
-    // --- Settings Modal: Appearance / Backdrop Switcher, Rebuild SQLite Index & Export Vault ZIP ---
-    await page.locator('header button[aria-label="Settings and Backup"]').click();
+    // --- Settings Modal: Notion Page Covers, Rebuild SQLite Index & Export Vault ZIP ---
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Vault & System Settings' })).toBeVisible();
 
-    // Backdrop switcher: Solid -> localStorage & DOM -> Botanical -> Video
-    await page.getByTestId('backdrop-mode-solid').click();
-    await expect(page.getByTestId('backdrop-solid')).toBeVisible();
-    expect(await page.evaluate(() => window.localStorage.getItem('sb_backdrop_mode'))).toBe('solid');
+    // Page Cover controls: verify Default -> Hide cover -> Show cover -> Change cover -> Reset
+    const homeCoverCard = page.getByTestId('settings-cover-dashboard');
+    await expect(homeCoverCard).toBeVisible();
+    await expect(homeCoverCard).toContainText('Default');
+    await expect(page.getByTestId('settings-cover-projects')).toContainText('Default');
 
-    await page.getByTestId('backdrop-mode-botanical').click();
-    await expect(page.getByTestId('backdrop-image')).toBeVisible();
-    expect(await page.evaluate(() => window.localStorage.getItem('sb_backdrop_mode'))).toBe(
-      'botanical',
+    await homeCoverCard.getByRole('button', { name: 'Hide cover', exact: true }).click();
+    await expect(homeCoverCard).toContainText('Hidden');
+    expect(await page.evaluate(() => window.localStorage.getItem('sb_page_covers'))).toContain(
+      '"dashboard":null',
     );
 
-    await page.getByTestId('backdrop-mode-video').click();
-    expect(await page.evaluate(() => window.localStorage.getItem('sb_backdrop_mode'))).toBe('video');
-    await expect(
-      page.locator('[data-testid="backdrop-video"], [data-testid="backdrop-image"]'),
-    ).toBeVisible();
+    await homeCoverCard.getByRole('button', { name: 'Show cover', exact: true }).click();
+    await expect(homeCoverCard).toContainText('Default');
+
+    await page.getByTestId('settings-cover-file-dashboard').setInputFiles({
+      name: 'custom-cover.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(pngBase64, 'base64'),
+    });
+    await expect(homeCoverCard).toContainText('Custom');
+    await homeCoverCard.getByRole('button', { name: 'Reset', exact: true }).click();
+    await expect(homeCoverCard).toContainText('Default');
 
     await page.getByRole('button', { name: 'Rebuild SQLite Index' }).click();
     await expect(
@@ -406,16 +559,16 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
 
     await page.getByRole('button', { name: 'Close settings' }).click();
 
-    // --- TopNav Trash: Delete -> Restore -> Delete -> Delete Permanently ---
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Notes/ }).click();
-    await page.getByRole('button', { name: 'Meeting Architecture Note' }).first().click();
+    // --- Trash: Delete -> Restore -> Delete -> Delete Permanently ---
+    await navigateViaSidebar(page, 'Notes');
+    await page.getByText('Meeting Architecture Note', { exact: true }).first().click();
     const noteDrawer = page.getByLabel('Side peek drawer');
     await expect(noteDrawer).toBeVisible();
     await noteDrawer.getByRole('button', { name: 'Delete' }).click();
     await expect(noteDrawer).toHaveCount(0);
 
     // Open Trash and Restore
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Trash/ }).click();
+    await navigateViaSidebar(page, 'Trash');
     await expect(page.getByRole('heading', { name: 'Trash' })).toBeVisible();
     const trashRow = page.locator('tbody tr', { hasText: 'Meeting Architecture Note' }).first();
     await expect(trashRow).toBeVisible();
@@ -423,11 +576,11 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await expect(page.locator('tbody tr', { hasText: 'Meeting Architecture Note' })).toHaveCount(0);
 
     // Verify restored in Notes, then delete again and purge permanently
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Notes/ }).click();
-    await page.getByRole('button', { name: 'Meeting Architecture Note' }).first().click();
+    await navigateViaSidebar(page, 'Notes');
+    await page.getByText('Meeting Architecture Note', { exact: true }).first().click();
     await page.getByLabel('Side peek drawer').getByRole('button', { name: 'Delete' }).click();
 
-    await page.locator('header nav[aria-label="Primary"]').getByRole('button', { name: /^Trash/ }).click();
+    await navigateViaSidebar(page, 'Trash');
     const trashRow2 = page.locator('tbody tr', { hasText: 'Meeting Architecture Note' }).first();
     await expect(trashRow2).toBeVisible();
     await trashRow2.getByRole('button', { name: 'Delete Permanently' }).click();

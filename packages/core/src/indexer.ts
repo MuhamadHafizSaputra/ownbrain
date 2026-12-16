@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type {
+  BacklinkItem,
   CalendarQuery,
   CalendarResponse,
   EntityType,
@@ -25,14 +26,30 @@ import type {
 import { openSqliteDatabase, type SqliteDatabase, type SQLInputValue } from './sqlite.js';
 import {
   ENTITY_FOLDERS,
+  extractBodyWikilinks,
+  formatEntityWikilink,
+  normalizePath,
   type ParsedMarkdownEntity,
   parseMarkdownEntity,
   parseWikilink,
   sha256,
 } from './markdown.js';
 
-const SCHEMA_VERSION = '1';
+export interface ReconciledEntityRef {
+  type: 'task' | 'note';
+  id: string;
+  file_path: string;
+}
+
+const SCHEMA_VERSION = '2';
 const FIVE_MINUTES_MS = 300_000;
+const IS_WINDOWS = process.platform === 'win32';
+const ENTITY_TABLES: ReadonlyArray<{ table: string; type: EntityType }> = [
+  { table: 'projects', type: 'project' },
+  { table: 'sprints', type: 'sprint' },
+  { table: 'tasks', type: 'task' },
+  { table: 'notes', type: 'note' },
+];
 
 interface ProjectRow extends Record<string, unknown> {
   id: string;
@@ -72,9 +89,12 @@ interface TaskRow extends Record<string, unknown> {
   created_at: string;
   updated_at: string;
   project_title: string | null;
+  project_file_path: string | null;
   project_status: ProjectStatus | null;
   sprint_title: string | null;
+  sprint_file_path: string | null;
   parent_task_title: string | null;
+  parent_task_file_path: string | null;
   subtasks_count: number;
   subtasks_done_count: number;
 }
@@ -153,6 +173,10 @@ function resolveRefWithLookup(rawRef: string | null | undefined, lookup: RefLook
     ? targetClean.slice(targetClean.lastIndexOf('/') + 1)
     : targetClean;
 
+  if (lookup.byId.has(baseTarget.trim())) {
+    return baseTarget.trim();
+  }
+
   candidates.push(baseTarget.trim().toLowerCase());
   if (wikilink.alias) {
     candidates.push(wikilink.alias.trim().toLowerCase());
@@ -173,6 +197,119 @@ function resolveRefWithLookup(rawRef: string | null | undefined, lookup: RefLook
   }
 
   return trimmed;
+}
+
+type AllEntityLookups = Record<EntityType, RefLookup>;
+
+const FOLDER_TO_ENTITY_TYPE: Record<string, EntityType> = {
+  projects: 'project',
+  tasks: 'task',
+  notes: 'note',
+  sprints: 'sprint',
+};
+
+const ENTITY_RESOLUTION_ORDER: EntityType[] = ['project', 'task', 'note', 'sprint'];
+
+function resolveBodyWikilinkTarget(
+  rawTarget: string,
+  lookups: AllEntityLookups,
+): { type: EntityType; id: string } | null {
+  const cleaned = rawTarget
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '')
+    .replace(/\.md$/i, '');
+  if (!cleaned) {
+    return null;
+  }
+
+  let restrictedType: EntityType | null = null;
+  let candidate = cleaned;
+
+  const slashIdx = cleaned.indexOf('/');
+  if (slashIdx !== -1) {
+    const prefix = cleaned.slice(0, slashIdx).toLowerCase();
+    const mappedType = FOLDER_TO_ENTITY_TYPE[prefix];
+    if (mappedType) {
+      restrictedType = mappedType;
+      candidate = cleaned.slice(slashIdx + 1).trim();
+    }
+  }
+
+  const baseCandidate = candidate.includes('/')
+    ? candidate.slice(candidate.lastIndexOf('/') + 1).trim()
+    : candidate.trim();
+  if (!baseCandidate) {
+    return null;
+  }
+
+  const types = restrictedType ? [restrictedType] : ENTITY_RESOLUTION_ORDER;
+  const lowerKey = baseCandidate.toLowerCase();
+
+  for (const type of types) {
+    if (lookups[type].byId.has(baseCandidate)) {
+      return { type, id: baseCandidate };
+    }
+  }
+  for (const type of types) {
+    const byTitle = lookups[type].byTitle.get(lowerKey);
+    if (byTitle) {
+      return { type, id: byTitle };
+    }
+  }
+  for (const type of types) {
+    const bySlug = lookups[type].bySlug.get(lowerKey);
+    if (bySlug) {
+      return { type, id: bySlug };
+    }
+  }
+
+  return null;
+}
+
+function resolveHybridRef(
+  rawId: string | null | undefined,
+  rawWiki: string | null | undefined,
+  lookup: RefLookup,
+): string | null {
+  const resolvedWiki = resolveRefWithLookup(rawWiki, lookup);
+  const resolvedId = resolveRefWithLookup(rawId, lookup);
+
+  if (resolvedWiki && lookup.byId.has(resolvedWiki)) {
+    return resolvedWiki;
+  }
+  if (resolvedId) {
+    return resolvedId;
+  }
+  if (resolvedWiki) {
+    return resolvedWiki;
+  }
+  return null;
+}
+
+function resolveHybridRefList(
+  rawIds: string[] | undefined,
+  rawWikis: string[] | undefined,
+  lookup: RefLookup,
+): string[] {
+  const resolvedWikis = (rawWikis ?? [])
+    .map((ref) => resolveRefWithLookup(ref, lookup))
+    .filter((id): id is string => Boolean(id));
+  const resolvedIds = (rawIds ?? [])
+    .map((ref) => resolveRefWithLookup(ref, lookup))
+    .filter((id): id is string => Boolean(id));
+
+  if (resolvedWikis.some((id) => lookup.byId.has(id))) {
+    return Array.from(new Set(resolvedWikis));
+  }
+  if (resolvedIds.length > 0) {
+    return Array.from(new Set(resolvedIds));
+  }
+  if (resolvedWikis.length > 0) {
+    return Array.from(new Set(resolvedWikis));
+  }
+  return [];
 }
 
 function isOverFiveMinutes(createdAt: string): boolean {
@@ -276,8 +413,11 @@ export class VaultIndexer {
       this.recreateSchema();
       this.rebuildIndex();
     } else {
-      this.ensureIndexes();
+      const { entityLinksCreated } = this.ensureSchema();
       this.syncFromDisk();
+      if (entityLinksCreated) {
+        this.backfillEntityLinks();
+      }
     }
   }
 
@@ -291,6 +431,7 @@ export class VaultIndexer {
   private recreateSchema(): void {
     const db = this.requireDb();
     db.exec(`
+      DROP TABLE IF EXISTS entity_links;
       DROP TABLE IF EXISTS note_projects;
       DROP TABLE IF EXISTS notes;
       DROP TABLE IF EXISTS tasks;
@@ -368,12 +509,47 @@ export class VaultIndexer {
         project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
         PRIMARY KEY (note_id, project_id)
       );
+
+      CREATE TABLE entity_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source_type TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        target_type TEXT,
+        target_id TEXT,
+        raw_target TEXT NOT NULL,
+        snippet TEXT NOT NULL
+      );
     `);
 
-    this.ensureIndexes();
+    this.ensureSchema();
     db.prepare("INSERT OR REPLACE INTO vault_meta (key, value) VALUES ('schema_version', ?)").run(
       SCHEMA_VERSION,
     );
+  }
+
+  private ensureSchema(): { entityLinksCreated: boolean } {
+    const db = this.requireDb();
+    const hadEntityLinks = Boolean(
+      db
+        .prepare<{ name: string }>(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'entity_links'",
+        )
+        .get(),
+    );
+
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS entity_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source_type TEXT NOT NULL,
+        source_id TEXT NOT NULL,
+        target_type TEXT,
+        target_id TEXT,
+        raw_target TEXT NOT NULL,
+        snippet TEXT NOT NULL
+      );
+    `);
+    this.ensureIndexes();
+    return { entityLinksCreated: !hadEntityLinks };
   }
 
   private ensureIndexes(): void {
@@ -385,6 +561,8 @@ export class VaultIndexer {
       CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks(due);
       CREATE INDEX IF NOT EXISTS idx_tasks_judul ON tasks(judul);
       CREATE INDEX IF NOT EXISTS idx_notes_updated_at ON notes(updated_at);
+      CREATE INDEX IF NOT EXISTS idx_entity_links_target ON entity_links(target_type, target_id);
+      CREATE INDEX IF NOT EXISTS idx_entity_links_source ON entity_links(source_type, source_id);
     `);
   }
 
@@ -409,61 +587,97 @@ export class VaultIndexer {
     return items;
   }
 
+  private findRowsByFilePath(
+    table: string,
+    absPath: string,
+  ): Array<{ id: string; file_path: string }> {
+    const db = this.requireDb();
+    const sql = IS_WINDOWS
+      ? `SELECT id, file_path FROM ${table} WHERE LOWER(file_path) = LOWER(?)`
+      : `SELECT id, file_path FROM ${table} WHERE file_path = ?`;
+    return db.prepare<{ id: string; file_path: string }>(sql).all(absPath);
+  }
+
   private syncFromDisk(): void {
     const db = this.requireDb();
-    const existingHashes = new Map<string, { id: string; type: EntityType; hash: string }>();
+    type ExistingRow = {
+      id: string;
+      type: EntityType;
+      filePath: string;
+      normPath: string;
+      hash: string;
+    };
+    const existingRows: ExistingRow[] = [];
+    const existingByNormPath = new Map<string, ExistingRow[]>();
 
-    for (const table of [
-      { name: 'projects', type: 'project' as const },
-      { name: 'sprints', type: 'sprint' as const },
-      { name: 'tasks', type: 'task' as const },
-      { name: 'notes', type: 'note' as const },
-    ]) {
+    for (const { table, type } of ENTITY_TABLES) {
       const rows = db
         .prepare<{ id: string; file_path: string; content_hash: string }>(
-          `SELECT id, file_path, content_hash FROM ${table.name}`,
+          `SELECT id, file_path, content_hash FROM ${table}`,
         )
         .all();
       for (const row of rows) {
-        existingHashes.set(path.resolve(row.file_path), {
+        const abs = path.resolve(row.file_path);
+        const normPath = normalizePath(row.file_path);
+        const entry: ExistingRow = {
           id: row.id,
-          type: table.type,
+          type,
+          filePath: abs,
+          normPath,
           hash: row.content_hash,
-        });
-      }
-    }
-
-    const diskPaths = new Set<string>();
-    const toUpsert: Array<{ filePath: string; type: EntityType; raw: string }> = [];
-
-    for (const type of ['project', 'sprint', 'task', 'note'] as const) {
-      const folder = path.join(this.vaultPath, ENTITY_FOLDERS[type]);
-      for (const filePath of collectMarkdownFiles(folder)) {
-        const abs = path.resolve(filePath);
-        diskPaths.add(abs);
-        const raw = fs.readFileSync(abs, 'utf8');
-        const hash = sha256(raw);
-        const prev = existingHashes.get(abs);
-        if (!prev || prev.hash !== hash) {
-          toUpsert.push({ filePath: abs, type, raw });
+        };
+        existingRows.push(entry);
+        const bucket = existingByNormPath.get(normPath);
+        if (bucket) {
+          bucket.push(entry);
+        } else {
+          existingByNormPath.set(normPath, [entry]);
         }
       }
     }
 
-    const toDelete: Array<{ filePath: string; type: EntityType }> = [];
-    for (const [filePath, info] of existingHashes) {
-      if (!diskPaths.has(filePath)) {
-        toDelete.push({ filePath, type: info.type });
+    const diskByNormPath = new Map<
+      string,
+      { filePath: string; type: EntityType; raw: string; hash: string }
+    >();
+
+    for (const { type } of ENTITY_TABLES) {
+      const folder = path.join(this.vaultPath, ENTITY_FOLDERS[type]);
+      for (const filePath of collectMarkdownFiles(folder)) {
+        const abs = path.resolve(filePath);
+        const normPath = normalizePath(abs);
+        try {
+          const raw = fs.readFileSync(abs, 'utf8');
+          const hash = sha256(raw);
+          diskByNormPath.set(normPath, { filePath: abs, type, raw, hash });
+        } catch {
+          // Skip unreadable files during startup sync.
+        }
       }
     }
 
-    if (toUpsert.length === 0 && toDelete.length === 0) {
+    const toDeleteIds: Array<{ id: string; type: EntityType }> = [];
+    for (const row of existingRows) {
+      if (!diskByNormPath.has(row.normPath)) {
+        toDeleteIds.push({ id: row.id, type: row.type });
+      }
+    }
+
+    const toUpsert: Array<{ filePath: string; type: EntityType; raw: string }> = [];
+    for (const [normPath, diskItem] of diskByNormPath) {
+      const matches = existingByNormPath.get(normPath) ?? [];
+      if (matches.length !== 1 || matches[0].hash !== diskItem.hash) {
+        toUpsert.push({ filePath: diskItem.filePath, type: diskItem.type, raw: diskItem.raw });
+      }
+    }
+
+    if (toUpsert.length === 0 && toDeleteIds.length === 0) {
       return;
     }
 
     db.transaction(() => {
-      for (const del of toDelete) {
-        this.deleteByFilePath(del.filePath);
+      for (const del of toDeleteIds) {
+        this.deleteById(del.type, del.id);
       }
       for (const item of toUpsert) {
         try {
@@ -487,6 +701,7 @@ export class VaultIndexer {
     const projectLookup = createRefLookup();
     const sprintLookup = createRefLookup();
     const taskLookup = createRefLookup();
+    const noteLookup = createRefLookup();
 
     for (const { filePath, parsed } of items) {
       if (parsed.type === 'project') {
@@ -495,11 +710,21 @@ export class VaultIndexer {
         addRefLookupEntry(sprintLookup, parsed.frontmatter.id, parsed.frontmatter.title, filePath);
       } else if (parsed.type === 'task') {
         addRefLookupEntry(taskLookup, parsed.frontmatter.id, parsed.frontmatter.title, filePath);
+      } else if (parsed.type === 'note') {
+        addRefLookupEntry(noteLookup, parsed.frontmatter.id, parsed.frontmatter.title, filePath);
       }
     }
 
+    const allLookups: AllEntityLookups = {
+      project: projectLookup,
+      task: taskLookup,
+      note: noteLookup,
+      sprint: sprintLookup,
+    };
+
     db.transaction(() => {
       db.exec(`
+        DELETE FROM entity_links;
         DELETE FROM note_projects;
         DELETE FROM notes;
         DELETE FROM tasks;
@@ -575,9 +800,9 @@ export class VaultIndexer {
       for (const { filePath, parsed } of items) {
         if (parsed.type === 'task') {
           const fm = parsed.frontmatter as TaskFrontmatter;
-          const resolvedProjectId = resolveRefWithLookup(fm.project_id, projectLookup);
-          const resolvedSprintId = resolveRefWithLookup(fm.sprint_id, sprintLookup);
-          const resolvedParentId = resolveRefWithLookup(fm.parent_task_id, taskLookup);
+          const resolvedProjectId = resolveHybridRef(fm.project_id, fm.project, projectLookup);
+          const resolvedSprintId = resolveHybridRef(fm.sprint_id, fm.sprint, sprintLookup);
+          const resolvedParentId = resolveHybridRef(fm.parent_task_id, fm.parent_task, taskLookup);
 
           insertTask.run(
             fm.id,
@@ -600,10 +825,7 @@ export class VaultIndexer {
           );
         } else if (parsed.type === 'note') {
           const fm = parsed.frontmatter as NoteFrontmatter;
-          const resolvedProjectIds = fm.project_ids
-            .map((ref) => resolveRefWithLookup(ref, projectLookup))
-            .filter((id): id is string => Boolean(id));
-          const uniqueProjectIds = Array.from(new Set(resolvedProjectIds));
+          const uniqueProjectIds = resolveHybridRefList(fm.project_ids, fm.projects, projectLookup);
 
           insertNote.run(
             fm.id,
@@ -625,6 +847,26 @@ export class VaultIndexer {
         }
       }
 
+      const insertEntityLink = db.prepare(`
+        INSERT INTO entity_links (
+          source_type, source_id, target_type, target_id, raw_target, snippet
+        ) VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      for (const { parsed } of items) {
+        const links = extractBodyWikilinks(parsed.body);
+        for (const link of links) {
+          const resolved = resolveBodyWikilinkTarget(link.target, allLookups);
+          insertEntityLink.run(
+            parsed.type,
+            parsed.frontmatter.id,
+            resolved?.type ?? null,
+            resolved?.id ?? null,
+            link.target,
+            link.snippet,
+          );
+        }
+      }
+
       db.prepare("INSERT OR REPLACE INTO vault_meta (key, value) VALUES ('last_rebuild_at', ?)").run(
         new Date().toISOString(),
       );
@@ -634,11 +876,10 @@ export class VaultIndexer {
     return { indexed: items.length, duration_ms };
   }
 
-  private buildDbLookup(type: 'project' | 'sprint' | 'task'): RefLookup {
+  private buildDbLookup(type: EntityType): RefLookup {
     const db = this.requireDb();
     const lookup = createRefLookup();
-    const table =
-      type === 'project' ? 'projects' : type === 'sprint' ? 'sprints' : 'tasks';
+    const table = ENTITY_FOLDERS[type];
     const rows = db
       .prepare<{ id: string; title: string; file_path: string }>(
         `SELECT id, title, file_path FROM ${table}`,
@@ -648,6 +889,125 @@ export class VaultIndexer {
       addRefLookupEntry(lookup, row.id, row.title, row.file_path);
     }
     return lookup;
+  }
+
+  private buildAllEntityLookups(): AllEntityLookups {
+    return {
+      project: this.buildDbLookup('project'),
+      task: this.buildDbLookup('task'),
+      note: this.buildDbLookup('note'),
+      sprint: this.buildDbLookup('sprint'),
+    };
+  }
+
+  private refreshEntityLinksForSource(
+    sourceType: EntityType,
+    sourceId: string,
+    body: string,
+    allLookups: AllEntityLookups,
+  ): void {
+    const db = this.requireDb();
+    db.prepare('DELETE FROM entity_links WHERE source_type = ? AND source_id = ?').run(
+      sourceType,
+      sourceId,
+    );
+    const links = extractBodyWikilinks(body);
+    if (links.length === 0) {
+      return;
+    }
+    const insertStmt = db.prepare(`
+      INSERT INTO entity_links (
+        source_type, source_id, target_type, target_id, raw_target, snippet
+      ) VALUES (?, ?, ?, ?, ?, ?)
+    `);
+    for (const link of links) {
+      const resolved = resolveBodyWikilinkTarget(link.target, allLookups);
+      insertStmt.run(
+        sourceType,
+        sourceId,
+        resolved?.type ?? null,
+        resolved?.id ?? null,
+        link.target,
+        link.snippet,
+      );
+    }
+  }
+
+  private reconcileEntityLinks(
+    entityType: EntityType,
+    entityId: string,
+    allLookups: AllEntityLookups,
+  ): void {
+    const db = this.requireDb();
+    const candidates = db
+      .prepare<{
+        id: number;
+        target_type: EntityType | null;
+        target_id: string | null;
+        raw_target: string;
+      }>(
+        'SELECT id, target_type, target_id, raw_target FROM entity_links WHERE target_id IS NULL OR (target_type = ? AND target_id = ?)',
+      )
+      .all(entityType, entityId);
+
+    if (candidates.length === 0) {
+      return;
+    }
+
+    const updateStmt = db.prepare(
+      'UPDATE entity_links SET target_type = ?, target_id = ? WHERE id = ?',
+    );
+    for (const row of candidates) {
+      const resolved = resolveBodyWikilinkTarget(row.raw_target, allLookups);
+      const nextType = resolved?.type ?? null;
+      const nextId = resolved?.id ?? null;
+      if (nextType !== row.target_type || nextId !== row.target_id) {
+        updateStmt.run(nextType, nextId, row.id);
+      }
+    }
+  }
+
+  private backfillEntityLinks(): void {
+    const db = this.requireDb();
+    const allLookups = this.buildAllEntityLookups();
+    db.transaction(() => {
+      db.exec('DELETE FROM entity_links;');
+      const tables: Array<{ type: EntityType; table: string }> = [
+        { type: 'project', table: 'projects' },
+        { type: 'task', table: 'tasks' },
+        { type: 'note', table: 'notes' },
+        { type: 'sprint', table: 'sprints' },
+      ];
+      const insertStmt = db.prepare(`
+        INSERT INTO entity_links (
+          source_type, source_id, target_type, target_id, raw_target, snippet
+        ) VALUES (?, ?, ?, ?, ?, ?)
+      `);
+      for (const { type, table } of tables) {
+        const rows = db.prepare<{ id: string; body: string }>(`SELECT id, body FROM ${table}`).all();
+        for (const row of rows) {
+          for (const link of extractBodyWikilinks(row.body)) {
+            const resolved = resolveBodyWikilinkTarget(link.target, allLookups);
+            insertStmt.run(
+              type,
+              row.id,
+              resolved?.type ?? null,
+              resolved?.id ?? null,
+              link.target,
+              link.snippet,
+            );
+          }
+        }
+      }
+    });
+  }
+
+  private cleanupEntityLinksForDeleted(type: EntityType, id: string): void {
+    const db = this.requireDb();
+    db.prepare('DELETE FROM entity_links WHERE source_type = ? AND source_id = ?').run(type, id);
+    db.prepare(
+      'UPDATE entity_links SET target_type = NULL, target_id = NULL WHERE target_type = ? AND target_id = ?',
+    ).run(type, id);
   }
 
   resolveReference(type: 'project' | 'sprint' | 'task', rawRef: string | null | undefined): string | null {
@@ -665,19 +1025,58 @@ export class VaultIndexer {
     return resolveRefWithLookup(trimmed, lookup);
   }
 
-  upsertFile(filePath: string, rawContent?: string, expectedType?: EntityType): ParsedMarkdownEntity {
+  resolveHybridReference(
+    type: 'project' | 'sprint' | 'task',
+    rawId: string | null | undefined,
+    rawWiki: string | null | undefined,
+  ): string | null {
+    const lookup = this.buildDbLookup(type);
+    return resolveHybridRef(rawId, rawWiki, lookup);
+  }
+
+  resolveHybridProjectList(
+    rawIds: string[] | undefined,
+    rawWikis: string[] | undefined,
+  ): string[] {
+    const lookup = this.buildDbLookup('project');
+    return resolveHybridRefList(rawIds, rawWikis, lookup);
+  }
+
+  upsertFileWithReconciled(
+    filePath: string,
+    rawContent?: string,
+    expectedType?: EntityType,
+  ): { parsed: ParsedMarkdownEntity; reconciled: ReconciledEntityRef[] } {
     const absPath = path.resolve(filePath);
     const content = rawContent ?? fs.readFileSync(absPath, 'utf8');
     const parsed = parseMarkdownEntity(absPath, content, expectedType);
-    this.upsertParsedEntity(absPath, parsed);
-    return parsed;
+    const reconciled = this.upsertParsedEntity(absPath, parsed);
+    return { parsed, reconciled };
   }
 
-  upsertParsedEntity(filePath: string, parsed: ParsedMarkdownEntity): void {
+  upsertFile(filePath: string, rawContent?: string, expectedType?: EntityType): ParsedMarkdownEntity {
+    return this.upsertFileWithReconciled(filePath, rawContent, expectedType).parsed;
+  }
+
+  upsertParsedEntity(filePath: string, parsed: ParsedMarkdownEntity): ReconciledEntityRef[] {
     const db = this.requireDb();
     const absPath = path.resolve(filePath);
+    const reconciledMap = new Map<string, ReconciledEntityRef>();
+    const recordReconciled = (ref: ReconciledEntityRef): void => {
+      reconciledMap.set(`${ref.type}:${ref.id}`, ref);
+    };
 
     db.transaction(() => {
+      // Ensure a markdown file belongs to at most one entity table and has no stale IDs for this path.
+      for (const { table, type: tableType } of ENTITY_TABLES) {
+        for (const row of this.findRowsByFilePath(table, absPath)) {
+          if (tableType !== parsed.type || row.id !== parsed.frontmatter.id) {
+            db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(row.id);
+            this.cleanupEntityLinksForDeleted(tableType, row.id);
+          }
+        }
+      }
+
       if (parsed.type === 'project') {
         const fm = parsed.frontmatter as ProjectFrontmatter;
         db.prepare(
@@ -706,7 +1105,9 @@ export class VaultIndexer {
         // and any existing tasks created out-of-order with a wikilink to this project.
         const projectLookup = this.buildDbLookup('project');
         const noteRows = db
-          .prepare<{ id: string; project_ids_json: string }>('SELECT id, project_ids_json FROM notes')
+          .prepare<{ id: string; file_path: string; project_ids_json: string }>(
+            'SELECT id, file_path, project_ids_json FROM notes',
+          )
           .all();
         const updateNoteProjectsJson = db.prepare(
           'UPDATE notes SET project_ids_json = ? WHERE id = ?',
@@ -725,6 +1126,7 @@ export class VaultIndexer {
           );
           if (JSON.stringify(resolvedIds) !== row.project_ids_json) {
             updateNoteProjectsJson.run(JSON.stringify(resolvedIds), row.id);
+            recordReconciled({ type: 'note', id: row.id, file_path: row.file_path });
           }
           if (resolvedIds.includes(fm.id)) {
             insertNp.run(row.id, fm.id);
@@ -732,8 +1134,8 @@ export class VaultIndexer {
         }
 
         const pendingTasks = db
-          .prepare<{ id: string; project_id: string }>(
-            "SELECT id, project_id FROM tasks WHERE project_id LIKE '%[[%'",
+          .prepare<{ id: string; file_path: string; project_id: string }>(
+            "SELECT id, file_path, project_id FROM tasks WHERE project_id LIKE '%[[%'",
           )
           .all();
         const updateTaskProject = db.prepare('UPDATE tasks SET project_id = ? WHERE id = ?');
@@ -741,6 +1143,7 @@ export class VaultIndexer {
           const resolved = resolveRefWithLookup(row.project_id, projectLookup);
           if (resolved && resolved !== row.project_id) {
             updateTaskProject.run(resolved, row.id);
+            recordReconciled({ type: 'task', id: row.id, file_path: row.file_path });
           }
         }
       } else if (parsed.type === 'sprint') {
@@ -767,8 +1170,8 @@ export class VaultIndexer {
 
         const sprintLookup = this.buildDbLookup('sprint');
         const pendingSprintTasks = db
-          .prepare<{ id: string; sprint_id: string }>(
-            "SELECT id, sprint_id FROM tasks WHERE sprint_id LIKE '%[[%'",
+          .prepare<{ id: string; file_path: string; sprint_id: string }>(
+            "SELECT id, file_path, sprint_id FROM tasks WHERE sprint_id LIKE '%[[%'",
           )
           .all();
         const updateTaskSprint = db.prepare('UPDATE tasks SET sprint_id = ? WHERE id = ?');
@@ -776,13 +1179,17 @@ export class VaultIndexer {
           const resolved = resolveRefWithLookup(row.sprint_id, sprintLookup);
           if (resolved && resolved !== row.sprint_id) {
             updateTaskSprint.run(resolved, row.id);
+            recordReconciled({ type: 'task', id: row.id, file_path: row.file_path });
           }
         }
       } else if (parsed.type === 'task') {
         const fm = parsed.frontmatter as TaskFrontmatter;
-        const resolvedProjectId = this.resolveReference('project', fm.project_id);
-        const resolvedSprintId = this.resolveReference('sprint', fm.sprint_id);
-        const resolvedParentId = this.resolveReference('task', fm.parent_task_id);
+        const projectLookup = this.buildDbLookup('project');
+        const sprintLookup = this.buildDbLookup('sprint');
+        const taskLookupBefore = this.buildDbLookup('task');
+        const resolvedProjectId = resolveHybridRef(fm.project_id, fm.project, projectLookup);
+        const resolvedSprintId = resolveHybridRef(fm.sprint_id, fm.sprint, sprintLookup);
+        const resolvedParentId = resolveHybridRef(fm.parent_task_id, fm.parent_task, taskLookupBefore);
 
         db.prepare(
           `
@@ -813,8 +1220,8 @@ export class VaultIndexer {
 
         const taskLookup = this.buildDbLookup('task');
         const pendingSubtasks = db
-          .prepare<{ id: string; parent_task_id: string }>(
-            "SELECT id, parent_task_id FROM tasks WHERE parent_task_id LIKE '%[[%'",
+          .prepare<{ id: string; file_path: string; parent_task_id: string }>(
+            "SELECT id, file_path, parent_task_id FROM tasks WHERE parent_task_id LIKE '%[[%'",
           )
           .all();
         const updateSubtaskParent = db.prepare(
@@ -824,18 +1231,13 @@ export class VaultIndexer {
           const resolved = resolveRefWithLookup(row.parent_task_id, taskLookup);
           if (resolved && resolved !== row.parent_task_id) {
             updateSubtaskParent.run(resolved, row.id);
+            recordReconciled({ type: 'task', id: row.id, file_path: row.file_path });
           }
         }
       } else if (parsed.type === 'note') {
         const fm = parsed.frontmatter as NoteFrontmatter;
         const projectLookup = this.buildDbLookup('project');
-        const resolvedProjectIds = Array.from(
-          new Set(
-            fm.project_ids
-              .map((ref) => resolveRefWithLookup(ref, projectLookup))
-              .filter((id): id is string => Boolean(id)),
-          ),
-        );
+        const resolvedProjectIds = resolveHybridRefList(fm.project_ids, fm.projects, projectLookup);
 
         db.prepare(
           `
@@ -866,40 +1268,55 @@ export class VaultIndexer {
         }
       }
 
+      const allLookups = this.buildAllEntityLookups();
+      this.refreshEntityLinksForSource(parsed.type, parsed.frontmatter.id, parsed.body, allLookups);
+      this.reconcileEntityLinks(parsed.type, parsed.frontmatter.id, allLookups);
+
       db.prepare("INSERT OR REPLACE INTO vault_meta (key, value) VALUES ('last_rebuild_at', ?)").run(
         new Date().toISOString(),
       );
     });
+
+    return Array.from(reconciledMap.values());
+  }
+
+  deleteAllByFilePath(filePath: string): Array<{ id: string; type: EntityType; file_path: string }> {
+    const db = this.requireDb();
+    const absPath = path.resolve(filePath);
+    const matches: Array<{ table: string; type: EntityType; id: string; file_path: string }> = [];
+
+    for (const { table, type } of ENTITY_TABLES) {
+      for (const row of this.findRowsByFilePath(table, absPath)) {
+        matches.push({ table, type, id: row.id, file_path: row.file_path });
+      }
+    }
+
+    if (matches.length === 0) {
+      return [];
+    }
+
+    db.transaction(() => {
+      for (const match of matches) {
+        db.prepare(`DELETE FROM ${match.table} WHERE id = ?`).run(match.id);
+        this.cleanupEntityLinksForDeleted(match.type, match.id);
+      }
+    });
+
+    return matches.map(({ id, type, file_path }) => ({ id, type, file_path }));
   }
 
   deleteByFilePath(filePath: string): { id: string; type: EntityType; file_path: string } | null {
-    const db = this.requireDb();
-    const absPath = path.resolve(filePath);
-    const tables: Array<{ table: string; type: EntityType }> = [
-      { table: 'projects', type: 'project' },
-      { table: 'sprints', type: 'sprint' },
-      { table: 'tasks', type: 'task' },
-      { table: 'notes', type: 'note' },
-    ];
-
-    for (const { table, type } of tables) {
-      const row = db
-        .prepare<{ id: string; file_path: string }>(
-          `SELECT id, file_path FROM ${table} WHERE file_path = ?`,
-        )
-        .get(absPath);
-      if (row) {
-        db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(row.id);
-        return { id: row.id, type, file_path: row.file_path };
-      }
-    }
-    return null;
+    const deleted = this.deleteAllByFilePath(filePath);
+    return deleted[0] ?? null;
   }
 
   deleteById(type: EntityType, id: string): void {
     const db = this.requireDb();
     const table = ENTITY_FOLDERS[type];
-    db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
+    db.transaction(() => {
+      db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
+      this.cleanupEntityLinksForDeleted(type, id);
+    });
   }
 
   private mapProjectRow(row: ProjectRow): ProjectWithStats {
@@ -923,10 +1340,22 @@ export class VaultIndexer {
     };
   }
 
-  private projectBaseQuery(): string {
+  private projectBaseQuery(includeBody = true): string {
+    const bodyColumn = includeBody ? 'p.body' : "'' AS body";
     return `
       SELECT
-        p.*,
+        p.id,
+        p.file_path,
+        p.title,
+        p.status,
+        p.priority,
+        p.tags,
+        p.start_date,
+        p.end_date,
+        ${bodyColumn},
+        p.content_hash,
+        p.created_at,
+        p.updated_at,
         COUNT(t.id) AS total_tasks,
         COUNT(CASE WHEN t.judul IN ('Done', 'Archived') THEN 1 END) AS completed_tasks,
         CASE
@@ -966,7 +1395,7 @@ export class VaultIndexer {
 
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const sql = `
-      ${this.projectBaseQuery()}
+      ${this.projectBaseQuery(filter?.include_body !== false)}
       ${where}
       GROUP BY p.id
       ORDER BY p.updated_at DESC, p.created_at DESC
@@ -993,6 +1422,25 @@ export class VaultIndexer {
   }
 
   private mapTaskRow(row: TaskRow): TaskWithStats {
+    const project =
+      row.project_id && row.project_file_path && row.project_title
+        ? formatEntityWikilink(ENTITY_FOLDERS.project, row.project_file_path, row.project_title)
+        : row.project_id && parseWikilink(row.project_id)
+          ? row.project_id
+          : null;
+    const sprint =
+      row.sprint_id && row.sprint_file_path && row.sprint_title
+        ? formatEntityWikilink(ENTITY_FOLDERS.sprint, row.sprint_file_path, row.sprint_title)
+        : row.sprint_id && parseWikilink(row.sprint_id)
+          ? row.sprint_id
+          : null;
+    const parent_task =
+      row.parent_task_id && row.parent_task_file_path && row.parent_task_title
+        ? formatEntityWikilink(ENTITY_FOLDERS.task, row.parent_task_file_path, row.parent_task_title)
+        : row.parent_task_id && parseWikilink(row.parent_task_id)
+          ? row.parent_task_id
+          : null;
+
     return {
       id: row.id,
       type: 'task',
@@ -1004,8 +1452,11 @@ export class VaultIndexer {
       reminder_at: row.reminder_at ?? null,
       reminder_sent: Boolean(row.reminder_sent),
       project_id: row.project_id ?? null,
+      project,
       sprint_id: row.sprint_id ?? null,
+      sprint,
       parent_task_id: row.parent_task_id ?? null,
+      parent_task,
       tags: parseJsonArray(row.tags_json),
       created_at: row.created_at,
       updated_at: row.updated_at,
@@ -1021,14 +1472,34 @@ export class VaultIndexer {
     };
   }
 
-  private taskBaseQuery(): string {
+  private taskBaseQuery(includeBody = true): string {
+    const bodyColumn = includeBody ? 't.body' : "'' AS body";
     return `
       SELECT
-        t.*,
+        t.id,
+        t.file_path,
+        t.title,
+        t.judul,
+        t.priority,
+        t.due,
+        t.due_end,
+        t.reminder_at,
+        t.reminder_sent,
+        t.project_id,
+        t.sprint_id,
+        t.parent_task_id,
+        t.tags_json,
+        ${bodyColumn},
+        t.content_hash,
+        t.created_at,
+        t.updated_at,
         p.title AS project_title,
+        p.file_path AS project_file_path,
         p.status AS project_status,
         s.title AS sprint_title,
+        s.file_path AS sprint_file_path,
         pt.title AS parent_task_title,
+        pt.file_path AS parent_task_file_path,
         (SELECT COUNT(*) FROM tasks sub WHERE sub.parent_task_id = t.id) AS subtasks_count,
         (SELECT COUNT(*) FROM tasks sub WHERE sub.parent_task_id = t.id AND sub.judul IN ('Done', 'Archived')) AS subtasks_done_count
       FROM tasks t
@@ -1102,7 +1573,7 @@ export class VaultIndexer {
 
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const sql = `
-      ${this.taskBaseQuery()}
+      ${this.taskBaseQuery(filter?.include_body !== false)}
       ${where}
       ORDER BY CASE WHEN t.due IS NULL THEN 1 ELSE 0 END ASC, t.due ASC, t.created_at DESC
     `;
@@ -1126,11 +1597,11 @@ export class VaultIndexer {
     return row ? this.mapTaskRow(row) : null;
   }
 
-  getTodayTasks(date?: string): TaskWithStats[] {
+  getTodayTasks(date?: string, options?: { include_body?: boolean }): TaskWithStats[] {
     const db = this.requireDb();
     const targetDate = date ? date.slice(0, 10) : formatLocalDate(new Date());
     const sql = `
-      ${this.taskBaseQuery()}
+      ${this.taskBaseQuery(options?.include_body !== false)}
       WHERE t.due IS NOT NULL
         AND substr(t.due, 1, 10) = ?
         AND t.judul IN ('To-do', 'In Progress', 'Done')
@@ -1226,21 +1697,37 @@ export class VaultIndexer {
       .map((row) => this.mapTaskRow(row));
   }
 
-  private getProjectTitlesMap(): Map<string, string> {
+  private getProjectInfoMap(): Map<string, { title: string; file_path: string }> {
     const db = this.requireDb();
-    const rows = db.prepare<{ id: string; title: string }>('SELECT id, title FROM projects').all();
-    const map = new Map<string, string>();
+    const rows = db
+      .prepare<{ id: string; title: string; file_path: string }>(
+        'SELECT id, title, file_path FROM projects',
+      )
+      .all();
+    const map = new Map<string, { title: string; file_path: string }>();
     for (const row of rows) {
-      map.set(row.id, row.title);
+      map.set(row.id, { title: row.title, file_path: row.file_path });
     }
     return map;
   }
 
-  private mapNoteRow(row: NoteRow, projectTitlesMap: Map<string, string>): NoteWithStats {
+  private mapNoteRow(
+    row: NoteRow,
+    projectInfoMap: Map<string, { title: string; file_path: string }>,
+  ): NoteWithStats {
     const projectIds = parseJsonArray(row.project_ids_json);
     const projectTitles = projectIds
-      .map((pid) => projectTitlesMap.get(pid))
+      .map((pid) => projectInfoMap.get(pid)?.title)
       .filter((title): title is string => Boolean(title));
+    const projects = projectIds
+      .map((pid) => {
+        const info = projectInfoMap.get(pid);
+        if (info) {
+          return formatEntityWikilink(ENTITY_FOLDERS.project, info.file_path, info.title);
+        }
+        return parseWikilink(pid) ? pid : null;
+      })
+      .filter((link): link is string => Boolean(link));
 
     return {
       id: row.id,
@@ -1248,6 +1735,7 @@ export class VaultIndexer {
       title: row.title,
       tags: parseJsonArray(row.tags_json),
       project_ids: projectIds,
+      projects,
       created_at: row.created_at,
       updated_at: row.updated_at,
       body: row.body,
@@ -1278,11 +1766,21 @@ export class VaultIndexer {
       params.push(q, q, q);
     }
 
+    const bodyColumn = filter?.include_body !== false ? 'n.body' : "'' AS body";
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const rows = db
       .prepare<NoteRow>(
         `
-        SELECT n.*
+        SELECT
+          n.id,
+          n.file_path,
+          n.title,
+          n.tags_json,
+          n.project_ids_json,
+          ${bodyColumn},
+          n.content_hash,
+          n.created_at,
+          n.updated_at
         FROM notes n
         ${where}
         ORDER BY n.updated_at DESC, n.created_at DESC
@@ -1290,8 +1788,8 @@ export class VaultIndexer {
       )
       .all(...params);
 
-    const projectTitlesMap = this.getProjectTitlesMap();
-    return rows.map((row) => this.mapNoteRow(row, projectTitlesMap));
+    const projectInfoMap = this.getProjectInfoMap();
+    return rows.map((row) => this.mapNoteRow(row, projectInfoMap));
   }
 
   getNote(id: string): NoteWithStats | null {
@@ -1300,7 +1798,7 @@ export class VaultIndexer {
     if (!row) {
       return null;
     }
-    return this.mapNoteRow(row, this.getProjectTitlesMap());
+    return this.mapNoteRow(row, this.getProjectInfoMap());
   }
 
   private mapSprintRow(row: SprintRow): SprintWithStats {
@@ -1321,10 +1819,20 @@ export class VaultIndexer {
     };
   }
 
-  private sprintBaseQuery(): string {
+  private sprintBaseQuery(includeBody = true): string {
+    const bodyColumn = includeBody ? 's.body' : "'' AS body";
     return `
       SELECT
-        s.*,
+        s.id,
+        s.file_path,
+        s.title,
+        s.sprint_status,
+        s.start_date,
+        s.end_date,
+        ${bodyColumn},
+        s.content_hash,
+        s.created_at,
+        s.updated_at,
         COUNT(CASE WHEN t.judul IS NOT NULL THEN 1 END) AS total_tasks,
         COUNT(CASE WHEN t.judul IN ('Done', 'Archived') THEN 1 END) AS completed_tasks,
         CASE
@@ -1354,7 +1862,7 @@ export class VaultIndexer {
 
     const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
     const sql = `
-      ${this.sprintBaseQuery()}
+      ${this.sprintBaseQuery(filter?.include_body !== false)}
       ${where}
       GROUP BY s.id
       ORDER BY
@@ -1540,6 +2048,64 @@ export class VaultIndexer {
     });
 
     return results.slice(0, safeLimit);
+  }
+
+  getBacklinks(type: EntityType, id: string): BacklinkItem[] {
+    const db = this.requireDb();
+    const rows = db
+      .prepare<{
+        source_type: EntityType;
+        source_id: string;
+        source_title: string;
+        source_file_path: string;
+        source_updated_at: string;
+        raw_target: string;
+        snippet: string;
+      }>(
+        `
+        SELECT
+          l.source_type AS source_type,
+          l.source_id AS source_id,
+          COALESCE(p.title, t.title, n.title, s.title) AS source_title,
+          COALESCE(p.file_path, t.file_path, n.file_path, s.file_path) AS source_file_path,
+          COALESCE(p.updated_at, t.updated_at, n.updated_at, s.updated_at) AS source_updated_at,
+          l.raw_target AS raw_target,
+          l.snippet AS snippet
+        FROM entity_links l
+        LEFT JOIN projects p ON l.source_type = 'project' AND l.source_id = p.id
+        LEFT JOIN tasks t ON l.source_type = 'task' AND l.source_id = t.id
+        LEFT JOIN notes n ON l.source_type = 'note' AND l.source_id = n.id
+        LEFT JOIN sprints s ON l.source_type = 'sprint' AND l.source_id = s.id
+        WHERE l.target_type = ?
+          AND l.target_id = ?
+          AND NOT (l.source_type = l.target_type AND l.source_id = l.target_id)
+          AND COALESCE(p.id, t.id, n.id, s.id) IS NOT NULL
+        ORDER BY l.id ASC
+      `,
+      )
+      .all(type, id);
+
+    const seen = new Set<string>();
+    const items: BacklinkItem[] = [];
+    for (const row of rows) {
+      const key = `${row.source_type}:${row.source_id}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      items.push({
+        source_type: row.source_type,
+        source_id: row.source_id,
+        source_title: row.source_title,
+        source_file_path: row.source_file_path,
+        source_updated_at: row.source_updated_at,
+        raw_target: row.raw_target,
+        snippet: row.snippet,
+      });
+    }
+
+    items.sort((a, b) => b.source_updated_at.localeCompare(a.source_updated_at));
+    return items;
   }
 
   getEntityCounts(): { projects: number; tasks: number; notes: number; sprints: number } {

@@ -1,46 +1,59 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-export type BackdropMode = 'video' | 'botanical' | 'custom' | 'solid';
+export type PageCoverKey = 'dashboard' | 'projects';
+
+export const DEFAULT_PAGE_COVERS: Record<PageCoverKey, string> = {
+  dashboard: '/covers/dashboard-cover.svg',
+  projects: '/covers/projects-cover.svg',
+};
 
 export interface ThemeContextValue {
-  backdropMode: BackdropMode;
-  setBackdropMode: (mode: BackdropMode) => void;
-  customBackdropUrl: string | null;
-  setCustomBackdropUrl: (url: string | null) => void;
+  covers: Record<PageCoverKey, string | null>;
+  setPageCover: (key: PageCoverKey, url: string | null) => void;
+  resetPageCover: (key: PageCoverKey) => void;
   prefersReducedMotion: boolean;
-  effectiveBackdropMode: BackdropMode;
 }
 
-const BACKDROP_MODE_STORAGE_KEY = 'sb_backdrop_mode';
-const CUSTOM_BACKDROP_URL_STORAGE_KEY = 'sb_custom_backdrop_url';
+const PAGE_COVERS_STORAGE_KEY = 'sb_page_covers';
 
-const VALID_BACKDROP_MODES: ReadonlySet<BackdropMode> = new Set([
-  'video',
-  'botanical',
-  'custom',
-  'solid',
-]);
-
-function readInitialBackdropMode(): BackdropMode {
-  if (typeof window === 'undefined') return 'botanical';
-  try {
-    const stored = window.localStorage.getItem(BACKDROP_MODE_STORAGE_KEY);
-    if (stored && VALID_BACKDROP_MODES.has(stored as BackdropMode)) {
-      return stored as BackdropMode;
-    }
-  } catch {
-    // Ignore storage access errors in restricted environments
+function readInitialCovers(): Record<PageCoverKey, string | null> {
+  const defaults: Record<PageCoverKey, string | null> = {
+    dashboard: DEFAULT_PAGE_COVERS.dashboard,
+    projects: DEFAULT_PAGE_COVERS.projects,
+  };
+  if (typeof window === 'undefined') {
+    return defaults;
   }
-  return 'botanical';
+  try {
+    const raw = window.localStorage.getItem(PAGE_COVERS_STORAGE_KEY);
+    if (!raw) {
+      return defaults;
+    }
+    const parsed = JSON.parse(raw) as Partial<Record<PageCoverKey, unknown>>;
+    return {
+      dashboard:
+        parsed.dashboard === null
+          ? null
+          : typeof parsed.dashboard === 'string' && parsed.dashboard.trim().length > 0
+            ? parsed.dashboard.trim()
+            : defaults.dashboard,
+      projects:
+        parsed.projects === null
+          ? null
+          : typeof parsed.projects === 'string' && parsed.projects.trim().length > 0
+            ? parsed.projects.trim()
+            : defaults.projects,
+    };
+  } catch {
+    return defaults;
+  }
 }
 
-function readInitialCustomBackdropUrl(): string | null {
-  if (typeof window === 'undefined') return null;
+function persistCovers(next: Record<PageCoverKey, string | null>): void {
   try {
-    const stored = window.localStorage.getItem(CUSTOM_BACKDROP_URL_STORAGE_KEY);
-    return stored && stored.trim().length > 0 ? stored : null;
+    window.localStorage.setItem(PAGE_COVERS_STORAGE_KEY, JSON.stringify(next));
   } catch {
-    return null;
+    // Ignore storage write errors in restricted environments
   }
 }
 
@@ -54,12 +67,9 @@ function readInitialReducedMotion(): boolean {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [backdropMode, setBackdropModeState] = useState<BackdropMode>(readInitialBackdropMode);
-  const [customBackdropUrl, setCustomBackdropUrlState] = useState<string | null>(
-    readInitialCustomBackdropUrl
-  );
+  const [covers, setCovers] = useState<Record<PageCoverKey, string | null>>(readInitialCovers);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(
-    readInitialReducedMotion
+    readInitialReducedMotion,
   );
 
   useEffect(() => {
@@ -80,56 +90,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     return () => mediaQuery.removeListener(handleChange);
   }, []);
 
-  const setBackdropMode = useCallback((mode: BackdropMode) => {
-    setBackdropModeState(mode);
-    try {
-      window.localStorage.setItem(BACKDROP_MODE_STORAGE_KEY, mode);
-    } catch {
-      // Ignore storage write errors
-    }
-  }, []);
-
-  const setCustomBackdropUrl = useCallback((url: string | null) => {
+  const setPageCover = useCallback((key: PageCoverKey, url: string | null) => {
     const normalized = url && url.trim().length > 0 ? url.trim() : null;
-    setCustomBackdropUrlState(normalized);
-    try {
-      if (normalized) {
-        window.localStorage.setItem(CUSTOM_BACKDROP_URL_STORAGE_KEY, normalized);
-      } else {
-        window.localStorage.removeItem(CUSTOM_BACKDROP_URL_STORAGE_KEY);
-      }
-    } catch {
-      // Ignore storage write errors
-    }
+    setCovers((prev) => {
+      const next = { ...prev, [key]: normalized };
+      persistCovers(next);
+      return next;
+    });
   }, []);
 
-  const effectiveBackdropMode: BackdropMode = useMemo(() => {
-    if (backdropMode === 'video' && prefersReducedMotion) {
-      return 'botanical';
-    }
-    if (backdropMode === 'custom' && !customBackdropUrl) {
-      return 'botanical';
-    }
-    return backdropMode;
-  }, [backdropMode, prefersReducedMotion, customBackdropUrl]);
+  const resetPageCover = useCallback((key: PageCoverKey) => {
+    setCovers((prev) => {
+      const next = { ...prev, [key]: DEFAULT_PAGE_COVERS[key] };
+      persistCovers(next);
+      return next;
+    });
+  }, []);
 
   const value = useMemo<ThemeContextValue>(
     () => ({
-      backdropMode,
-      setBackdropMode,
-      customBackdropUrl,
-      setCustomBackdropUrl,
+      covers,
+      setPageCover,
+      resetPageCover,
       prefersReducedMotion,
-      effectiveBackdropMode,
     }),
-    [
-      backdropMode,
-      setBackdropMode,
-      customBackdropUrl,
-      setCustomBackdropUrl,
-      prefersReducedMotion,
-      effectiveBackdropMode,
-    ]
+    [covers, setPageCover, resetPageCover, prefersReducedMotion],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

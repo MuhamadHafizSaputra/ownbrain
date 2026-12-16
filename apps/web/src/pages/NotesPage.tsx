@@ -1,12 +1,45 @@
-import { useMemo, useState } from 'react';
-import { Clock, FileText, FolderKanban, Plus, Tag } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  FolderKanban,
+  Maximize2,
+  Plus,
+  Tag,
+  Trash2,
+} from 'lucide-react';
 import type { NoteWithStats } from '@second-brain/core';
 import type { NotesPageProps } from '../components/contracts';
-import { TagSelector } from '../components/InlinePickers';
-import { useVault } from '../context/VaultContext';
+import {
+  NotionPageHeader,
+  NotionSectionBar,
+  NotionViewToolbar,
+  type NotionViewTab,
+} from '../components/NotionPrimitives';
+import { TagPill } from '../components/InlinePickers';
+import { useNavigationActions, useVaultActions, useVaultData } from '../context/VaultContext';
 import { NoteDetailView } from './NoteDetailView';
 
-type NotesTab = 'recent' | 'by-projects' | 'by-category' | 'all';
+type NotesTab = 'recent' | 'projects' | 'by-tag';
+
+function formatNotionTimestamp(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+  const dateStr = date.toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const timeStr = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${dateStr} ${timeStr}`;
+}
 
 function QuickAddNoteBar({
   placeholder,
@@ -23,10 +56,10 @@ function QuickAddNoteBar({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-label-lg text-light-surface/85 transition-colors duration-state-change ease-state-change hover:bg-light-surface/15 hover:text-light-surface"
+        className="inline-flex w-full items-center gap-1.5 rounded-[4px] px-2 py-1.5 text-[12px] text-[#9b9b9b] transition-colors duration-120 hover:bg-white/[0.04] hover:text-[#e8e8e8]"
       >
-        <Plus className="h-3.5 w-3.5" />
-        New note
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+        <span>New note</span>
       </button>
     );
   }
@@ -41,7 +74,7 @@ function QuickAddNoteBar({
         setOpen(false);
         void onAdd(trimmed);
       }}
-      className="flex items-center gap-2"
+      className="flex items-center gap-2 py-1"
     >
       <input
         autoFocus
@@ -55,11 +88,11 @@ function QuickAddNoteBar({
           }
         }}
         placeholder={placeholder}
-        className="flex-1 rounded-md border border-light-surface/20 bg-dark-surface/60 px-2.5 py-1.5 text-body-md text-light-surface placeholder:text-light-surface/50 focus:border-light-surface/40 focus:outline-none"
+        className="flex-1 rounded-[4px] border border-[#373737] bg-[#202020] px-2.5 py-1 text-[13px] text-[#e8e8e8] placeholder:text-[#6b6b6b] focus:border-[#2383e2] focus:outline-none"
       />
       <button
         type="submit"
-        className="rounded-full bg-light-surface px-3.5 py-1.5 text-label-lg font-medium text-light-on-surface transition-colors duration-state-change ease-state-change hover:bg-light-surface/90"
+        className="rounded-[4px] bg-[#2383e2] px-3 py-1 text-[12px] font-medium text-white transition-colors duration-120 hover:bg-[#1b74ce]"
       >
         Add
       </button>
@@ -69,7 +102,7 @@ function QuickAddNoteBar({
           setOpen(false);
           setTitle('');
         }}
-        className="rounded-full px-2.5 py-1.5 text-label-lg text-light-surface/75 transition-colors duration-state-change ease-state-change hover:bg-light-surface/10 hover:text-light-surface"
+        className="rounded-[4px] px-2.5 py-1 text-[12px] text-[#9b9b9b] transition-colors duration-120 hover:bg-white/[0.06] hover:text-[#e8e8e8]"
       >
         Cancel
       </button>
@@ -78,8 +111,30 @@ function QuickAddNoteBar({
 }
 
 function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
-  const { projects, updateNote } = useVault();
+  const { projects } = useVaultData();
+  const { updateNote } = useVaultActions();
   const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [open]);
 
   const toggleProject = (projectId: string) => {
     const exists = note.project_ids.includes(projectId);
@@ -90,21 +145,30 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
   };
 
   return (
-    <div className="relative">
+    <div
+      ref={containerRef}
+      className="relative shrink-0"
+      onClick={(e) => e.stopPropagation()}
+    >
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex flex-wrap items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left text-label-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface/10"
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        className="flex flex-wrap items-center gap-1 rounded-[4px] px-1 py-0.5 text-left text-[11px] transition-colors duration-120 hover:bg-white/[0.06]"
       >
         {note.project_ids.length === 0 ? (
-          <span className="text-light-surface/55">+ Project</span>
+          <span className="text-[#6b6b6b] opacity-0 transition-opacity duration-120 group-hover:opacity-100">
+            + Project
+          </span>
         ) : (
           note.project_ids.map((pid) => {
             const p = projects.find((proj) => proj.id === pid);
             return (
               <span
                 key={pid}
-                className="inline-flex items-center rounded-md bg-dark-surface/50 px-2.5 py-0.5 text-label-sm text-light-surface"
+                className="inline-flex max-w-[200px] items-center truncate rounded-[4px] border border-[#2f2f2f] bg-[#252525] px-2 py-0.5 text-[11px] text-[#d4d4d4]"
               >
                 {p?.title ?? pid}
               </span>
@@ -114,20 +178,20 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
       </button>
 
       {open && (
-        <div className="absolute left-0 top-full z-30 mt-1 w-56 rounded-lg border border-light-surface/20 bg-dark-surface-container/95 p-1.5 shadow-2xl backdrop-blur-xl">
-          <div className="mb-1 flex items-center justify-between px-2 py-0.5 text-label-sm text-light-surface/70">
+        <div className="absolute right-0 top-full z-30 mt-1 w-56 rounded-[6px] border border-[#373737] bg-[#252525] p-1.5 shadow-lg">
+          <div className="mb-1 flex items-center justify-between px-2 py-0.5 text-[11px] text-[#9b9b9b]">
             <span>Projects</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="transition-colors duration-state-change ease-state-change hover:text-light-surface"
+              className="transition-colors duration-120 hover:text-[#e8e8e8]"
             >
               Close
             </button>
           </div>
           <div className="max-h-44 space-y-0.5 overflow-y-auto">
             {projects.length === 0 ? (
-              <div className="px-2 py-2 text-label-sm text-light-surface/60">No projects</div>
+              <div className="px-2 py-2 text-[11px] text-[#6b6b6b]">No projects</div>
             ) : (
               projects.map((p) => {
                 const selected = note.project_ids.includes(p.id);
@@ -136,14 +200,14 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
                     key={p.id}
                     type="button"
                     onClick={() => toggleProject(p.id)}
-                    className={`flex w-full items-center justify-between rounded-md px-2 py-1 text-left text-label-lg transition-colors duration-state-change ease-state-change ${
+                    className={`flex w-full items-center justify-between rounded-[4px] px-2 py-1 text-left text-[12px] transition-colors duration-120 ${
                       selected
-                        ? 'bg-light-surface/15 text-light-surface'
-                        : 'text-light-surface/85 hover:bg-light-surface/10'
+                        ? 'bg-[#2f2f2f] text-[#e8e8e8]'
+                        : 'text-[#d4d4d4] hover:bg-[#2c2c2c]'
                     }`}
                   >
                     <span className="truncate">{p.title}</span>
-                    {selected && <span className="text-label-sm text-dark-secondary">✓</span>}
+                    {selected && <span className="text-[11px] text-[#7cc4fa]">✓</span>}
                   </button>
                 );
               })
@@ -155,7 +219,7 @@ function InlineNoteProjectsCell({ note }: { note: NoteWithStats }) {
   );
 }
 
-function NotesTable({
+function NotesList({
   items,
   emptyText,
   quickAddPlaceholder,
@@ -166,86 +230,125 @@ function NotesTable({
   quickAddPlaceholder: string;
   onQuickAdd: (title: string) => Promise<void>;
 }) {
-  const { updateNote, openDrawer } = useVault();
+  const { deleteItem } = useVaultActions();
+  const { navigate, openDrawer } = useNavigationActions();
 
   return (
-    <div className="overflow-hidden rounded-lg border border-light-surface/20 bg-dark-surface/35 shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left text-body-md">
-          <thead>
-            <tr className="border-b border-light-surface/15 bg-dark-surface/40 text-light-surface/80">
-              <th scope="col" className="px-4 py-3 text-label-sm font-medium">Title</th>
-              <th scope="col" className="px-4 py-3 text-label-sm font-medium">Tags</th>
-              <th scope="col" className="px-4 py-3 text-label-sm font-medium">Projects</th>
-              <th scope="col" className="px-4 py-3 text-label-sm font-medium">5m</th>
-              <th scope="col" className="px-4 py-3 text-right text-label-sm font-medium">Updated</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-light-surface/15">
-            {items.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-6 text-body-md text-light-surface/65">
-                  {emptyText}
-                </td>
-              </tr>
-            ) : (
-              items.map((note) => (
-                <tr
-                  key={note.id}
-                  className="transition-colors duration-state-change ease-state-change hover:bg-dark-surface/45"
+    <div className="flex flex-col">
+      {items.length === 0 ? (
+        <div className="border-b border-[#2f2f2f]/40 px-2 py-3 text-[12px] text-[#6b6b6b]">
+          {emptyText}
+        </div>
+      ) : (
+        items.map((note) => (
+          <div
+            key={note.id}
+            role="button"
+            tabIndex={0}
+            onClick={() => openDrawer('note', note.id)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openDrawer('note', note.id);
+              }
+            }}
+            className="group sb-row-vis flex cursor-pointer items-center justify-between gap-4 rounded-[4px] border-b border-[#2f2f2f]/40 px-2 py-1.5 transition-colors duration-120 hover:bg-white/[0.04]"
+          >
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <FileText className="h-4 w-4 shrink-0 text-[#9b9b9b]" aria-hidden="true" />
+              <span className="truncate text-[13px] font-medium text-[#e8e8e8]">
+                {note.title}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2.5">
+              <span className="hidden text-[12px] tabular-nums text-[#9b9b9b] sm:inline">
+                {formatNotionTimestamp(note.updated_at)}
+              </span>
+
+              <InlineNoteProjectsCell note={note} />
+
+              <div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-120 group-hover:opacity-100 focus-within:opacity-100">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate({ page: 'notes', noteId: note.id });
+                  }}
+                  title="Open full page"
+                  aria-label={`Open ${note.title} full page`}
+                  className="rounded-[4px] p-1 text-[#9b9b9b] transition-colors duration-120 hover:bg-white/[0.08] hover:text-[#e8e8e8]"
                 >
-                  <td className="px-4 py-3.5">
-                    <button
-                      type="button"
-                      onClick={() => openDrawer('note', note.id)}
-                      className="flex items-center gap-2.5 text-left text-body-md font-medium text-light-surface transition-colors duration-state-change ease-state-change hover:underline"
-                    >
-                      <FileText className="h-4 w-4 shrink-0 text-dark-secondary" />
-                      <span className="truncate">{note.title}</span>
-                    </button>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <TagSelector
-                      scope="note"
-                      value={note.tags}
-                      multiple={true}
-                      onChange={(next) => {
-                        const arr = Array.isArray(next) ? next : next ? [next] : [];
-                        void updateNote(note.id, { tags: arr });
-                      }}
-                    />
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <InlineNoteProjectsCell note={note} />
-                  </td>
-                  <td className="px-4 py-3.5 tabular-nums">
-                    {note.over_5_minutes ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-dark-tertiary px-2.5 py-0.5 text-label-sm font-medium text-dark-on-tertiary">
-                        <Clock className="h-3.5 w-3.5" />
-                        5m+
-                      </span>
-                    ) : (
-                      <span className="text-label-sm text-light-surface/60">—</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3.5 text-right text-label-sm tabular-nums text-light-surface/80">
-                    {new Date(note.updated_at).toLocaleString()}
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
-      <div className="border-t border-light-surface/15 bg-dark-surface/25 px-4 py-2.5">
+                  <Maximize2 className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void deleteItem('note', note.id);
+                  }}
+                  title="Move to Trash"
+                  aria-label={`Delete ${note.title}`}
+                  className="rounded-[4px] p-1 text-[#9b9b9b] transition-colors duration-120 hover:bg-[#4d2424] hover:text-[#ff8a8a]"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        ))
+      )}
+
+      <div className="pt-1">
         <QuickAddNoteBar placeholder={quickAddPlaceholder} onAdd={onQuickAdd} />
       </div>
     </div>
   );
 }
 
+function CollapsibleNoteGroup({
+  id,
+  icon,
+  title,
+  count,
+  defaultExpanded = true,
+  children,
+}: {
+  id: string;
+  icon: React.ReactNode;
+  title: React.ReactNode;
+  count: number;
+  defaultExpanded?: boolean;
+  children: React.ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
+
+  return (
+    <section data-testid={`note-group-${id}`} className="space-y-1">
+      <button
+        type="button"
+        aria-expanded={expanded}
+        onClick={() => setExpanded((prev) => !prev)}
+        className="flex w-full items-center gap-2 rounded-[4px] px-2 py-1.5 text-left transition-colors duration-120 hover:bg-white/[0.04]"
+      >
+        {expanded ? (
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#9b9b9b]" aria-hidden="true" />
+        ) : (
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#9b9b9b]" aria-hidden="true" />
+        )}
+        {icon}
+        <span className="truncate text-[13px] font-semibold text-[#e8e8e8]">{title}</span>
+        <span className="text-[11px] tabular-nums text-[#6b6b6b]">{count}</span>
+      </button>
+      {expanded && <div className="pl-3">{children}</div>}
+    </section>
+  );
+}
+
 export function NotesPage({ selectedNoteId }: NotesPageProps) {
-  const { notes, projects, tags, createNote, navigate, openDrawer } = useVault();
+  const { notes, projects, tags } = useVaultData();
+  const { createNote } = useVaultActions();
+  const { navigate, openDrawer } = useNavigationActions();
   const [activeTab, setActiveTab] = useState<NotesTab>('recent');
 
   const sortedRecent = useMemo(
@@ -272,11 +375,10 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
     );
   }
 
-  const tabs: Array<{ id: NotesTab; label: string }> = [
-    { id: 'recent', label: 'Recently edited' },
-    { id: 'by-projects', label: 'By Projects' },
-    { id: 'by-category', label: 'Table by category' },
-    { id: 'all', label: 'All' },
+  const tabs: ReadonlyArray<NotionViewTab<NotesTab>> = [
+    { id: 'recent', label: 'Recent' },
+    { id: 'projects', label: 'Projects' },
+    { id: 'by-tag', label: 'By Tag' },
   ];
 
   const handleHeaderCreate = async () => {
@@ -285,55 +387,32 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 p-6 lg:p-10">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-baseline gap-3">
-          <h1 className="font-headline text-headline-lg font-bold text-light-surface">
-            Notes
-          </h1>
-          <span className="font-body text-label-sm tabular-nums text-light-surface/75">
-            {notes.length} notes in your Markdown vault
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={() => void handleHeaderCreate()}
-          className="inline-flex items-center gap-2 rounded-full bg-light-surface px-4 py-1.5 text-label-lg font-medium text-light-on-surface shadow-sm transition-colors duration-state-change ease-state-change hover:bg-light-surface/90"
-        >
-          <Plus className="h-4 w-4" />
-          New Note
-        </button>
-      </header>
+    <div className="mx-auto max-w-[1360px] space-y-5 px-6 pt-6 pb-16 lg:px-14">
+      <NotionPageHeader
+        icon={<FileText className="h-5 w-5 text-[#e07c45]" aria-hidden="true" />}
+        title="Notes"
+      />
 
-      {/* Pill View Tabs */}
-      <div
-        role="tablist"
-        aria-label="Note views"
-        className="flex flex-wrap items-center gap-2 border-b border-light-surface/15 pb-3"
-      >
-        {tabs.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveTab(tab.id)}
-              className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-label-lg font-medium transition-colors duration-state-change ease-state-change ${
-                isActive
-                  ? 'border border-light-surface/20 bg-dark-surface/50 text-light-surface shadow-sm'
-                  : 'text-light-surface/85 hover:bg-light-surface/15 hover:text-light-surface'
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      <div className="space-y-2">
+        <NotionSectionBar
+          title="Notes"
+          right={
+            <span className="text-[11px] font-normal tabular-nums text-[#9b9b9b]">
+              {notes.length}
+            </span>
+          }
+        />
+
+        <NotionViewToolbar<NotesTab>
+          tabs={tabs}
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          onNewClick={() => void handleHeaderCreate()}
+        />
       </div>
 
       {activeTab === 'recent' && (
-        <NotesTable
+        <NotesList
           items={sortedRecent}
           emptyText="No notes yet. Click + New note below to create one."
           quickAddPlaceholder="Note title..."
@@ -343,35 +422,21 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
         />
       )}
 
-      {activeTab === 'all' && (
-        <NotesTable
-          items={sortedRecent}
-          emptyText="No notes yet."
-          quickAddPlaceholder="Note title..."
-          onQuickAdd={async (title) => {
-            await createNote({ title });
-          }}
-        />
-      )}
-
-      {activeTab === 'by-projects' && (
-        <div className="space-y-8">
+      {activeTab === 'projects' && (
+        <div className="space-y-5">
           {projects.map((project) => {
             const projectNotes = sortedRecent.filter((n) =>
               n.project_ids.includes(project.id),
             );
             return (
-              <section key={project.id} className="space-y-3">
-                <div className="flex items-center gap-2.5 px-1">
-                  <FolderKanban className="h-4 w-4 text-dark-secondary" />
-                  <span className="font-title text-title-md text-light-surface">
-                    {project.title}
-                  </span>
-                  <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/75">
-                    {projectNotes.length}
-                  </span>
-                </div>
-                <NotesTable
+              <CollapsibleNoteGroup
+                key={project.id}
+                id={`proj-${project.id}`}
+                icon={<FolderKanban className="h-4 w-4 shrink-0 text-[#e07c45]" aria-hidden="true" />}
+                title={project.title}
+                count={projectNotes.length}
+              >
+                <NotesList
                   items={projectNotes}
                   emptyText={`No notes linked to ${project.title}.`}
                   quickAddPlaceholder={`New note for ${project.title}...`}
@@ -379,20 +444,17 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
                     await createNote({ title, project_ids: [project.id] });
                   }}
                 />
-              </section>
+              </CollapsibleNoteGroup>
             );
           })}
 
-          <section className="space-y-3">
-            <div className="flex items-center gap-2.5 px-1">
-              <span className="font-title text-title-md text-light-surface/85">
-                Unlinked Notes
-              </span>
-              <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/75">
-                {sortedRecent.filter((n) => n.project_ids.length === 0).length}
-              </span>
-            </div>
-            <NotesTable
+          <CollapsibleNoteGroup
+            id="proj-unlinked"
+            icon={<FolderKanban className="h-4 w-4 shrink-0 text-[#6b6b6b]" aria-hidden="true" />}
+            title="Unlinked Notes"
+            count={sortedRecent.filter((n) => n.project_ids.length === 0).length}
+          >
+            <NotesList
               items={sortedRecent.filter((n) => n.project_ids.length === 0)}
               emptyText="All notes are linked to projects."
               quickAddPlaceholder="New unlinked note..."
@@ -400,47 +462,42 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
                 await createNote({ title });
               }}
             />
-          </section>
+          </CollapsibleNoteGroup>
         </div>
       )}
 
-      {activeTab === 'by-category' && (
-        <div className="space-y-8">
+      {activeTab === 'by-tag' && (
+        <div className="space-y-5">
           {categoryNames.map((cat) => {
             const catNotes = sortedRecent.filter((n) => n.tags.includes(cat));
+            const tagColor = tags.note.find((t) => t.name === cat)?.color;
             return (
-              <section key={cat} className="space-y-3">
-                <div className="flex items-center gap-2.5 px-1">
-                  <Tag className="h-4 w-4 text-dark-tertiary" />
-                  <span className="font-title text-title-md capitalize text-light-surface">
-                    {cat}
-                  </span>
-                  <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/75">
-                    {catNotes.length}
-                  </span>
-                </div>
-                <NotesTable
+              <CollapsibleNoteGroup
+                key={cat}
+                id={`tag-${cat}`}
+                icon={<Tag className="h-3.5 w-3.5 shrink-0 text-[#9b9b9b]" aria-hidden="true" />}
+                title={<TagPill name={cat} color={tagColor} />}
+                count={catNotes.length}
+              >
+                <NotesList
                   items={catNotes}
                   emptyText={`No notes tagged '${cat}'.`}
-                  quickAddPlaceholder={`New ${cat}...`}
+                  quickAddPlaceholder={`New ${cat} note...`}
                   onQuickAdd={async (title) => {
                     await createNote({ title, tags: [cat] });
                   }}
                 />
-              </section>
+              </CollapsibleNoteGroup>
             );
           })}
 
-          <section className="space-y-3">
-            <div className="flex items-center gap-2.5 px-1">
-              <span className="font-title text-title-md text-light-surface/85">
-                Uncategorized
-              </span>
-              <span className="rounded-full bg-dark-surface/45 px-2.5 py-0.5 text-label-sm tabular-nums text-light-surface/75">
-                {sortedRecent.filter((n) => n.tags.length === 0).length}
-              </span>
-            </div>
-            <NotesTable
+          <CollapsibleNoteGroup
+            id="tag-uncategorized"
+            icon={<Tag className="h-3.5 w-3.5 shrink-0 text-[#6b6b6b]" aria-hidden="true" />}
+            title="Uncategorized"
+            count={sortedRecent.filter((n) => n.tags.length === 0).length}
+          >
+            <NotesList
               items={sortedRecent.filter((n) => n.tags.length === 0)}
               emptyText="No uncategorized notes."
               quickAddPlaceholder="New note..."
@@ -448,7 +505,7 @@ export function NotesPage({ selectedNoteId }: NotesPageProps) {
                 await createNote({ title });
               }}
             />
-          </section>
+          </CollapsibleNoteGroup>
         </div>
       )}
     </div>

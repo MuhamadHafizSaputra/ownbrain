@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckSquare,
   FileText,
@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { EntityType, SearchResult } from '@second-brain/core';
 import { api } from '../lib/api';
-import { useVault } from '../context/VaultContext';
+import { useNavigationActions, useVaultActions } from '../context/VaultContext';
 import type { CommandPaletteProps } from './contracts';
 
 interface PaletteAction {
@@ -37,14 +37,8 @@ function entityIcon(type: EntityType) {
 }
 
 export function CommandPalette({ open, onClose }: CommandPaletteProps) {
-  const {
-    navigate,
-    openDrawer,
-    createProject,
-    createTask,
-    createNote,
-    createSprint,
-  } = useVault();
+  const { navigate, openDrawer } = useNavigationActions();
+  const { createProject, createTask, createNote, createSprint } = useVaultActions();
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
@@ -170,7 +164,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
       list.push(
         {
           id: 'nav_dashboard',
-          label: 'Go to Second Brain',
+          label: 'Go to OwnBrain',
           sublabel: 'Root dashboard',
           icon: LayoutDashboard,
           onSelect: () => {
@@ -191,7 +185,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         {
           id: 'nav_tasks',
           label: 'Go to Tasks & Calendar',
-          sublabel: 'Calendar, By project, Today, All',
+          sublabel: 'Calendar, By project, Completed, All',
           icon: CheckSquare,
           onSelect: () => {
             onClose();
@@ -211,7 +205,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         {
           id: 'nav_sprints',
           label: 'Go to Sprints',
-          sublabel: 'Current sprint, All, Backlog',
+          sublabel: 'Sprint Planning, All, Current Sprint, Backlog',
           icon: Timer,
           onSelect: () => {
             onClose();
@@ -244,33 +238,54 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
     createSprint,
   ]);
 
-  useEffect(() => {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  const actionsRef = useRef(actions);
+  actionsRef.current = actions;
+  const activeIndexRef = useRef(activeIndex);
+  activeIndexRef.current = activeIndex;
+
+  const handleKeyCommand = useCallback(
+    (e: { key: string; preventDefault: () => void; stopPropagation?: () => void }) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation?.();
+        onCloseRef.current();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        e.stopPropagation?.();
+        const len = actionsRef.current.length;
+        setActiveIndex((prev) => (len > 0 ? (prev + 1) % len : 0));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        e.stopPropagation?.();
+        const len = actionsRef.current.length;
+        setActiveIndex((prev) => (len > 0 ? (prev - 1 + len) % len : 0));
+      } else if (e.key === 'Enter') {
+        const chosen = actionsRef.current[activeIndexRef.current];
+        if (chosen) {
+          e.preventDefault();
+          e.stopPropagation?.();
+          void chosen.onSelect();
+        }
+      }
+    },
+    [],
+  );
+
+  useLayoutEffect(() => {
     if (!open) {
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        onClose();
-      } else if (e.key === 'ArrowDown') {
-        e.preventDefault();
-        setActiveIndex((prev) => (actions.length > 0 ? (prev + 1) % actions.length : 0));
-      } else if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIndex((prev) =>
-          actions.length > 0 ? (prev - 1 + actions.length) % actions.length : 0,
-        );
-      } else if (e.key === 'Enter') {
-        const chosen = actions[activeIndex];
-        if (chosen) {
-          e.preventDefault();
-          void chosen.onSelect();
-        }
+      if (e.defaultPrevented) {
+        return;
       }
+      handleKeyCommand(e);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, actions, activeIndex, onClose]);
+  }, [open, handleKeyCommand]);
 
   if (!open) {
     return null;
@@ -278,28 +293,34 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-start justify-center bg-dark-surface/55 px-4 pt-[12vh] backdrop-blur-sm"
+      className="fixed inset-0 z-[70] flex items-start justify-center bg-black/60 px-4 pt-[12vh]"
       onClick={onClose}
+      onKeyDown={handleKeyCommand}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-light-surface/25 bg-dark-surface/95 shadow-2xl backdrop-blur-xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Search vault"
+        className="w-full max-w-xl overflow-hidden rounded-[8px] border border-[#333333] bg-[#202020] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={handleKeyCommand}
       >
-        <div className="flex items-center gap-2.5 border-b border-light-surface/15 px-4 py-3">
-          <Search className="h-4 w-4 text-light-surface/70" />
+        <div className="flex items-center gap-2.5 border-b border-[#2f2f2f] px-4 py-3">
+          <Search className="h-4 w-4 text-[#9b9b9b]" />
           <input
             type="text"
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyCommand}
             placeholder="Search projects, tasks, notes, sprints, or create new..."
-            className="w-full bg-transparent font-body text-body-md text-light-surface placeholder-light-surface/60 focus:outline-none"
+            className="w-full bg-transparent font-mono text-[13.5px] text-[#e8e8e8] placeholder-[#6b6b6b] focus:outline-none"
           />
-          {searching && <span className="text-label-sm text-light-surface/70">Searching...</span>}
+          {searching && <span className="text-[11px] text-[#9b9b9b]">Searching...</span>}
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-light-surface/70 transition-colors duration-state-change hover:bg-light-surface/15 hover:text-light-surface"
+            className="rounded-[4px] p-1 text-[#9b9b9b] transition-colors duration-120 hover:bg-[#2c2c2c] hover:text-[#e8e8e8]"
             aria-label="Close search"
           >
             <X className="h-4 w-4" />
@@ -316,17 +337,17 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                 type="button"
                 onMouseEnter={() => setActiveIndex(idx)}
                 onClick={() => void item.onSelect()}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-state-change ${
+                className={`flex w-full items-center gap-3 rounded-[4px] px-3 py-2 text-left transition-colors duration-120 ${
                   active
-                    ? 'bg-light-surface/15 text-light-surface'
-                    : 'text-light-surface/85 hover:bg-light-surface/10'
+                    ? 'bg-[#2c2c2c] text-[#e8e8e8]'
+                    : 'text-[#e8e8e8]/85 hover:bg-[#262626]'
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0 text-light-surface/70" />
+                <Icon className="h-4 w-4 shrink-0 text-[#9b9b9b]" />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate font-body text-body-md font-medium">{item.label}</div>
+                  <div className="truncate text-[13px] font-medium">{item.label}</div>
                   {item.sublabel && (
-                    <div className="truncate font-body text-label-sm text-light-surface/65">
+                    <div className="truncate text-[11.5px] text-[#9b9b9b]">
                       {item.sublabel}
                     </div>
                   )}
@@ -336,7 +357,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           })}
         </div>
 
-        <div className="flex items-center justify-between border-t border-light-surface/15 bg-dark-surface/60 px-4 py-2 text-label-sm text-light-surface/65">
+        <div className="flex items-center justify-between border-t border-[#2f2f2f] bg-[#191919] px-4 py-2 text-[11px] text-[#6b6b6b]">
           <span>Up/Down to navigate, Enter to open, Esc to close</span>
           <span>Live SQLite search</span>
         </div>
