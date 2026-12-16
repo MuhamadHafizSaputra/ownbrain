@@ -1,16 +1,44 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <rect width="128" height="128" rx="28" fill="#191919" />
-  <rect x="6" y="6" width="116" height="116" rx="22" stroke="#2f2f2f" stroke-width="2" />
-  <path
-    d="M64 26c-13.255 0-24 10.745-24 24v2c-6.627 0-12 5.373-12 12v14c0 9.941 8.059 18 18 18h14V26h4zm0 0v70h18c9.941 0 18-8.059 18-18V64c0-6.627-5.373-12-12-12v-2c0-13.255-10.745-24-24-24z"
-    fill="#252525"
-    stroke="#60a5fa"
-    stroke-width="4"
-    stroke-linejoin="round"
-  />
-  <circle cx="48" cy="54" r="4" fill="#34d399" />
-  <circle cx="80" cy="54" r="4" fill="#60a5fa" />
-  <circle cx="48" cy="74" r="4" fill="#a78bfa" />
-  <circle cx="80" cy="74" r="4" fill="#34d399" />
-  <path d="M52 54h24M52 74h24" stroke="#4b5563" stroke-width="3" stroke-linecap="round" />
+  <defs>
+    <linearGradient id="ob-tile" x1="16" y1="10" x2="112" y2="118" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#32343A" />
+      <stop offset="100%" stop-color="#1C1D21" />
+    </linearGradient>
+    <linearGradient id="ob-rim" x1="16" y1="8" x2="112" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A4C52" />
+      <stop offset="100%" stop-color="#28292E" />
+    </linearGradient>
+    <linearGradient id="ob-tuck-l" x1="42" y1="73" x2="39" y2="95" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8A5639" />
+      <stop offset="100%" stop-color="#B57852" />
+    </linearGradient>
+    <linearGradient id="ob-tuck-r" x1="86" y1="73" x2="89" y2="95" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7B6B58" />
+      <stop offset="100%" stop-color="#B6A38A" />
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="27" fill="url(#ob-tile)" />
+  <rect x="5" y="5" width="118" height="118" rx="26" stroke="url(#ob-rim)" stroke-width="2" />
+
+  <!-- Base bottom facets -->
+  <polygon points="39,95 54.5,85.8 64,90.5 64,109" fill="#A46B4F" />
+  <polygon points="89,95 73.5,85.8 64,90.5 64,109" fill="#9B8A7A" />
+
+  <!-- Under-tuck shaded facets -->
+  <polygon points="30,72 54.5,85.8 39,95" fill="url(#ob-tuck-l)" />
+  <polygon points="98,72 73.5,85.8 89,95" fill="url(#ob-tuck-r)" />
+
+  <!-- Center origami spine valley -->
+  <polygon points="64,19.5 62.2,56 62.6,90.5 64,109 65.2,90.5 65.4,56" fill="#694A37" />
+
+  <!-- Left terracotta & warm ochre origami wing -->
+  <polygon points="64,19.5 39,43.5 62.8,56" fill="#C78561" />
+  <polygon points="39,43.5 30,72 62.8,56" fill="#CF9A60" />
+  <polygon points="30,72 62.8,56 63.2,90.5" fill="#C1844F" />
+
+  <!-- Right cream & warm sandstone origami wing -->
+  <polygon points="64,19.5 89,43.5 64.6,56" fill="#E5D6BF" />
+  <polygon points="89,43.5 98,72 64.6,56" fill="#D2C0A8" />
+  <polygon points="98,72 64.6,56 64.6,90.5" fill="#C3B298" />
 </svg>

@@ -1,4 +1,8 @@
-# OwnBrain
+<p align="center">
+  <img src="docs/logo.png" alt="OwnBrain Logo" width="96" height="96" />
+</p>
+
+<h1 align="center">OwnBrain</h1>
 
 **Your local-first Second Brain — Notion-style project, sprint, task, and note workspaces backed 100% by plain Obsidian-compatible Markdown files, a disposable SQLite WAL index, a Tauri v2 Windows desktop app, and a 17-tool MCP server.**
 

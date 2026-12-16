@@ -7,9 +7,13 @@ import zlib from 'node:zlib';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const ICONS_DIR = path.resolve(__dirname, '../src-tauri/icons');
+const REPO_ROOT = path.resolve(__dirname, '../../..');
+const MASTER_PNG_PATH = path.resolve(__dirname, '../assets/logo-master.png');
+const TAURI_ICONS_DIR = path.resolve(__dirname, '../src-tauri/icons');
+const WEB_PUBLIC_DIR = path.resolve(REPO_ROOT, 'apps/web/public');
+const DOCS_DIR = path.resolve(REPO_ROOT, 'docs');
 
-// Build standard IEEE 802.3 CRC32 lookup table once.
+// Standard IEEE 802.3 CRC32 lookup table.
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let i = 0; i < 256; i += 1) {
@@ -72,6 +76,161 @@ function encodePngRgba(width, height, rgba) {
   ]);
 }
 
+function paethPredictor(a, b, c) {
+  const p = a + b - c;
+  const pa = Math.abs(p - a);
+  const pb = Math.abs(p - b);
+  const pc = Math.abs(p - c);
+  if (pa <= pb && pa <= pc) return a;
+  if (pb <= pc) return b;
+  return c;
+}
+
+function decodePngRgba(pngBuffer) {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (!pngBuffer.subarray(0, 8).equals(signature)) {
+    throw new Error('Invalid PNG signature in master logo');
+  }
+
+  let offset = 8;
+  let width = 0;
+  let height = 0;
+  let bitDepth = 0;
+  let colorType = 0;
+  const idatChunks = [];
+
+  while (offset < pngBuffer.length) {
+    const length = pngBuffer.readUInt32BE(offset);
+    const type = pngBuffer.subarray(offset + 4, offset + 8).toString('ascii');
+    const data = pngBuffer.subarray(offset + 8, offset + 8 + length);
+    offset += 12 + length;
+
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      bitDepth = data[8];
+      colorType = data[9];
+    } else if (type === 'IDAT') {
+      idatChunks.push(data);
+    } else if (type === 'IEND') {
+      break;
+    }
+  }
+
+  if (bitDepth !== 8 || (colorType !== 6 && colorType !== 2)) {
+    throw new Error(`Unsupported master PNG format: bitDepth=${bitDepth}, colorType=${colorType}`);
+  }
+
+  const bpp = colorType === 6 ? 4 : 3;
+  const stride = width * bpp;
+  const raw = zlib.inflateSync(Buffer.concat(idatChunks));
+  const recon = Buffer.alloc(height * stride);
+
+  for (let y = 0; y < height; y += 1) {
+    const filterType = raw[y * (stride + 1)];
+    const rowInStart = y * (stride + 1) + 1;
+    const rowOutStart = y * stride;
+
+    for (let i = 0; i < stride; i += 1) {
+      const xByte = raw[rowInStart + i];
+      const left = i >= bpp ? recon[rowOutStart + i - bpp] : 0;
+      const up = y > 0 ? recon[rowOutStart - stride + i] : 0;
+      const upLeft = y > 0 && i >= bpp ? recon[rowOutStart - stride + i - bpp] : 0;
+
+      let val = xByte;
+      if (filterType === 1) {
+        val = (xByte + left) & 0xff;
+      } else if (filterType === 2) {
+        val = (xByte + up) & 0xff;
+      } else if (filterType === 3) {
+        val = (xByte + ((left + up) >> 1)) & 0xff;
+      } else if (filterType === 4) {
+        val = (xByte + paethPredictor(left, up, upLeft)) & 0xff;
+      }
+      recon[rowOutStart + i] = val;
+    }
+  }
+
+  if (colorType === 6) {
+    return { width, height, rgba: recon };
+  }
+
+  const rgba = Buffer.alloc(width * height * 4);
+  for (let p = 0; p < width * height; p += 1) {
+    rgba[p * 4] = recon[p * 3];
+    rgba[p * 4 + 1] = recon[p * 3 + 1];
+    rgba[p * 4 + 2] = recon[p * 3 + 2];
+    rgba[p * 4 + 3] = 255;
+  }
+  return { width, height, rgba };
+}
+
+function downsampleRgba(src, srcW, srcH, dstSize) {
+  if (srcW === dstSize && srcH === dstSize) {
+    return Buffer.from(src);
+  }
+
+  const dst = Buffer.alloc(dstSize * dstSize * 4);
+  const scaleX = srcW / dstSize;
+  const scaleY = srcH / dstSize;
+
+  for (let dy = 0; dy < dstSize; dy += 1) {
+    const sy0 = dy * scaleY;
+    const sy1 = (dy + 1) * scaleY;
+    const iy0 = Math.floor(sy0);
+    const iy1 = Math.min(srcH - 1, Math.ceil(sy1) - 1);
+
+    for (let dx = 0; dx < dstSize; dx += 1) {
+      const sx0 = dx * scaleX;
+      const sx1 = (dx + 1) * scaleX;
+      const ix0 = Math.floor(sx0);
+      const ix1 = Math.min(srcW - 1, Math.ceil(sx1) - 1);
+
+      let weightSum = 0;
+      let premulR = 0;
+      let premulG = 0;
+      let premulB = 0;
+      let alphaSum = 0;
+
+      for (let sy = iy0; sy <= iy1; sy += 1) {
+        const wy = Math.min(sy + 1, sy1) - Math.max(sy, sy0);
+        if (wy <= 0) continue;
+
+        for (let sx = ix0; sx <= ix1; sx += 1) {
+          const wx = Math.min(sx + 1, sx1) - Math.max(sx, sx0);
+          if (wx <= 0) continue;
+
+          const w = wx * wy;
+          const sIdx = (sy * srcW + sx) * 4;
+          const a = src[sIdx + 3] / 255;
+
+          weightSum += w;
+          alphaSum += a * w;
+          premulR += src[sIdx] * a * w;
+          premulG += src[sIdx + 1] * a * w;
+          premulB += src[sIdx + 2] * a * w;
+        }
+      }
+
+      const dIdx = (dy * dstSize + dx) * 4;
+      const avgA = weightSum > 0 ? alphaSum / weightSum : 0;
+      if (avgA <= 1e-6) {
+        dst[dIdx] = 0;
+        dst[dIdx + 1] = 0;
+        dst[dIdx + 2] = 0;
+        dst[dIdx + 3] = 0;
+      } else {
+        dst[dIdx] = Math.min(255, Math.round(premulR / alphaSum));
+        dst[dIdx + 1] = Math.min(255, Math.round(premulG / alphaSum));
+        dst[dIdx + 2] = Math.min(255, Math.round(premulB / alphaSum));
+        dst[dIdx + 3] = Math.min(255, Math.round(avgA * 255));
+      }
+    }
+  }
+
+  return dst;
+}
+
 function encodeIcoFromPngs(entries) {
   const count = entries.length;
   const header = Buffer.alloc(6);
@@ -99,196 +258,54 @@ function encodeIcoFromPngs(entries) {
   return Buffer.concat([header, ...dirEntries, ...entries.map((entry) => entry.png)]);
 }
 
-function sdRoundedBox(px, py, cx, cy, halfW, halfH, radius) {
-  const qx = Math.abs(px - cx) - halfW + radius;
-  const qy = Math.abs(py - cy) - halfH + radius;
-  const out = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
-  const inside = Math.min(Math.max(qx, qy), 0);
-  return out + inside - radius;
-}
-
-function sdSegment(px, py, ax, ay, bx, by) {
-  const pax = px - ax;
-  const pay = py - ay;
-  const bax = bx - ax;
-  const bay = by - ay;
-  const denom = bax * bax + bay * bay;
-  const h = denom === 0 ? 0 : Math.max(0, Math.min(1, (pax * bax + pay * bay) / denom));
-  return Math.hypot(pax - bax * h, pay - bay * h);
-}
-
-function sdCircle(px, py, cx, cy, radius) {
-  return Math.hypot(px - cx, py - cy) - radius;
-}
-
-function blendOver(dstR, dstG, dstB, dstA, srcR, srcG, srcB, srcA) {
-  const outA = srcA + dstA * (1 - srcA);
-  if (outA <= 1e-6) {
-    return [0, 0, 0, 0];
-  }
-  const outR = (srcR * srcA + dstR * dstA * (1 - srcA)) / outA;
-  const outG = (srcG * srcA + dstG * dstA * (1 - srcA)) / outA;
-  const outB = (srcB * srcA + dstB * dstA * (1 - srcA)) / outA;
-  return [outR, outG, outB, outA];
-}
-
-function cov(dist, aa) {
-  return Math.max(0, Math.min(1, 0.5 - dist / aa));
-}
-
-function sampleEmblemPixel(nx, ny, pixelSize) {
-  const aa = Math.max(0.008, 1.35 / pixelSize);
-
-  // Matte-dark rounded-square base (#191919) with subtle rim (#2d2d2d)
-  const bgDist = sdRoundedBox(nx, ny, 0.5, 0.5, 0.44, 0.44, 0.19);
-  const bgAlpha = cov(bgDist, aa);
-  if (bgAlpha <= 0) {
-    return [0, 0, 0, 0];
-  }
-
-  let r = 0x19;
-  let g = 0x19;
-  let b = 0x19;
-  let a = bgAlpha;
-
-  const innerDist = sdRoundedBox(nx, ny, 0.5, 0.5, 0.415, 0.415, 0.17);
-  if (bgDist < 0 && innerDist > -aa) {
-    const rimAlpha = cov(Math.abs(bgDist + 0.014) - 0.011, aa) * bgAlpha;
-    [r, g, b, a] = blendOver(r, g, b, a, 0x2e, 0x2e, 0x2e, rimAlpha);
-  }
-
-  // Geometric open-book / node emblem (#e8e8e8)
-  const strokeHalf = Math.max(0.025, 0.026 + 0.22 / pixelSize);
-  const thinStrokeHalf = strokeHalf * 0.78;
-
-  const bookSegments = [
-    // Center spine
-    [0.50, 0.38, 0.50, 0.74, strokeHalf],
-    // Left page outer contour
-    [0.50, 0.38, 0.23, 0.31, strokeHalf],
-    [0.23, 0.31, 0.23, 0.67, strokeHalf],
-    [0.23, 0.67, 0.50, 0.74, strokeHalf],
-    // Right page outer contour
-    [0.50, 0.38, 0.77, 0.31, strokeHalf],
-    [0.77, 0.31, 0.77, 0.67, strokeHalf],
-    [0.77, 0.67, 0.50, 0.74, strokeHalf],
-    // Inner node/line strokes on left and right pages
-    [0.31, 0.44, 0.43, 0.47, thinStrokeHalf],
-    [0.31, 0.55, 0.43, 0.58, thinStrokeHalf],
-    [0.57, 0.47, 0.69, 0.44, thinStrokeHalf],
-    [0.57, 0.58, 0.69, 0.55, thinStrokeHalf],
-    // Subtle stem connecting spine to top accent node
-    [0.50, 0.38, 0.50, 0.26, thinStrokeHalf],
-  ];
-
-  let emblemDist = Infinity;
-  for (const [ax, ay, bx, by, radius] of bookSegments) {
-    const d = sdSegment(nx, ny, ax, ay, bx, by) - radius;
-    if (d < emblemDist) {
-      emblemDist = d;
-    }
-  }
-
-  // Crisp corner node dots on the book wings and spine base
-  const nodeRadius = strokeHalf * 1.32;
-  const bookNodes = [
-    [0.23, 0.31, nodeRadius],
-    [0.77, 0.31, nodeRadius],
-    [0.50, 0.74, nodeRadius * 0.95],
-  ];
-  for (const [cx, cy, radius] of bookNodes) {
-    const d = sdCircle(nx, ny, cx, cy, radius);
-    if (d < emblemDist) {
-      emblemDist = d;
-    }
-  }
-
-  const emblemAlpha = cov(emblemDist, aa) * bgAlpha;
-  if (emblemAlpha > 0) {
-    [r, g, b, a] = blendOver(r, g, b, a, 0xe8, 0xe8, 0xe8, emblemAlpha);
-  }
-
-  // Accent node dot (#2383e2) centered above the spine
-  const accentRadius = Math.max(0.068, 0.066 + 0.15 / pixelSize);
-  const accentDist = sdCircle(nx, ny, 0.50, 0.22, accentRadius);
-  const accentAlpha = cov(accentDist, aa) * bgAlpha;
-  if (accentAlpha > 0) {
-    [r, g, b, a] = blendOver(r, g, b, a, 0x23, 0x83, 0xe2, accentAlpha);
-  }
-
-  return [r, g, b, a];
-}
-
-function renderIconRgba(size) {
-  const rgba = Buffer.alloc(size * size * 4);
-  const samples = 4;
-  const invSamples = 1 / (samples * samples);
-
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      let sumR = 0;
-      let sumG = 0;
-      let sumB = 0;
-      let sumA = 0;
-
-      for (let sy = 0; sy < samples; sy += 1) {
-        for (let sx = 0; sx < samples; sx += 1) {
-          const nx = (x + (sx + 0.5) / samples) / size;
-          const ny = (y + (sy + 0.5) / samples) / size;
-          const [sr, sg, sb, sa] = sampleEmblemPixel(nx, ny, size);
-          sumR += sr * sa;
-          sumG += sg * sa;
-          sumB += sb * sa;
-          sumA += sa;
-        }
-      }
-
-      const avgA = sumA * invSamples;
-      const idx = (y * size + x) * 4;
-      if (avgA <= 1e-6) {
-        rgba[idx] = 0;
-        rgba[idx + 1] = 0;
-        rgba[idx + 2] = 0;
-        rgba[idx + 3] = 0;
-      } else {
-        rgba[idx] = Math.min(255, Math.round((sumR * invSamples) / avgA));
-        rgba[idx + 1] = Math.min(255, Math.round((sumG * invSamples) / avgA));
-        rgba[idx + 2] = Math.min(255, Math.round((sumB * invSamples) / avgA));
-        rgba[idx + 3] = Math.min(255, Math.round(avgA * 255));
-      }
-    }
-  }
-
-  return rgba;
-}
-
 function main() {
-  fs.mkdirSync(ICONS_DIR, { recursive: true });
+  if (!fs.existsSync(MASTER_PNG_PATH)) {
+    throw new Error(`Master logo not found at ${MASTER_PNG_PATH}`);
+  }
 
+  const masterBuf = fs.readFileSync(MASTER_PNG_PATH);
+  const master = decodePngRgba(masterBuf);
+
+  fs.mkdirSync(TAURI_ICONS_DIR, { recursive: true });
+  fs.mkdirSync(WEB_PUBLIC_DIR, { recursive: true });
+  fs.mkdirSync(DOCS_DIR, { recursive: true });
+
+  const sizes = [16, 32, 48, 128, 180, 192, 256, 512];
   const pngBySize = new Map();
-  for (const size of [32, 128, 256]) {
-    const rgba = renderIconRgba(size);
+  for (const size of sizes) {
+    const rgba = downsampleRgba(master.rgba, master.width, master.height, size);
     pngBySize.set(size, encodePngRgba(size, size, rgba));
   }
 
   const outputs = [
-    ['32x32.png', pngBySize.get(32)],
-    ['128x128.png', pngBySize.get(128)],
-    ['128x128@2x.png', pngBySize.get(256)],
-    ['icon.png', pngBySize.get(256)],
+    // Tauri desktop icons
+    [path.join(TAURI_ICONS_DIR, '32x32.png'), pngBySize.get(32)],
+    [path.join(TAURI_ICONS_DIR, '128x128.png'), pngBySize.get(128)],
+    [path.join(TAURI_ICONS_DIR, '128x128@2x.png'), pngBySize.get(256)],
+    [path.join(TAURI_ICONS_DIR, 'icon.png'), pngBySize.get(512)],
     [
-      'icon.ico',
+      path.join(TAURI_ICONS_DIR, 'icon.ico'),
       encodeIcoFromPngs([
+        { size: 16, png: pngBySize.get(16) },
         { size: 32, png: pngBySize.get(32) },
+        { size: 48, png: pngBySize.get(48) },
         { size: 256, png: pngBySize.get(256) },
       ]),
     ],
+    // Web app public icons & PWA assets
+    [path.join(WEB_PUBLIC_DIR, 'favicon-32x32.png'), pngBySize.get(32)],
+    [path.join(WEB_PUBLIC_DIR, 'apple-touch-icon.png'), pngBySize.get(180)],
+    [path.join(WEB_PUBLIC_DIR, 'logo-192.png'), pngBySize.get(192)],
+    [path.join(WEB_PUBLIC_DIR, 'logo.png'), pngBySize.get(256)],
+    [path.join(WEB_PUBLIC_DIR, 'logo-512.png'), pngBySize.get(512)],
+    // Docs / README header badge
+    [path.join(DOCS_DIR, 'logo.png'), pngBySize.get(256)],
   ];
 
-  for (const [filename, buffer] of outputs) {
-    const outPath = path.join(ICONS_DIR, filename);
+  for (const [outPath, buffer] of outputs) {
     fs.writeFileSync(outPath, buffer);
-    console.log(`[generate-icons] Wrote ${filename} (${buffer.length} bytes)`);
+    const rel = path.relative(REPO_ROOT, outPath);
+    console.log(`[generate-icons] Wrote ${rel} (${buffer.length} bytes)`);
   }
 }
 

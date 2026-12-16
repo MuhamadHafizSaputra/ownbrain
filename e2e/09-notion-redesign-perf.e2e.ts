@@ -136,11 +136,11 @@ test.describe('9. Notion Matte Dark Redesign & Zero-Lag Perf Audit', () => {
     await dragWithPointer(page, planCard, activeInProgressCol);
     await expect(activeInProgressCol.getByText('Cross Board DnD Project')).toBeVisible();
 
+    await page.mouse.move(0, 0);
     const activeCard = activeInProgressCol
       .locator('div.cursor-pointer', { hasText: 'Cross Board DnD Project' })
       .first();
-    const activeCardBg = await activeCard.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(activeCardBg).toBe('rgb(33, 48, 65)');
+    await expect(activeCard).toHaveCSS('background-color', 'rgb(33, 48, 65)');
 
     const crossProjDisk = findMarkdownByTitle('projects', 'Cross Board DnD Project');
     await waitForDiskFileContent(crossProjDisk.filePath, (c) =>

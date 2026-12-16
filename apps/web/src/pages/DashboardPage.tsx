@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
-  Cloud,
   FileText,
   Flame,
   Plus,
@@ -31,6 +30,7 @@ import {
   PriorityBadge,
 } from '../components/InlinePickers';
 import { LazyMarkdownBlockEditor } from '../components/LazyMarkdownBlockEditor';
+import { OwnBrainMark } from '../components/OwnBrainLogo';
 import { VaultOnboardingBanner } from '../components/VaultOnboardingBanner';
 import {
   CircularProgressRing,
@@ -80,10 +80,21 @@ function getLocalTodayIso(): string {
   return `${y}-${m}-${d}`;
 }
 
+const SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+function formatCompactDate(iso: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso.trim());
+  if (!match) return iso.slice(0, 10);
+  const monthIdx = Number(match[2]) - 1;
+  const day = Number(match[3]);
+  const month = SHORT_MONTHS[monthIdx];
+  return month ? `${month} ${day}` : iso.slice(0, 10);
+}
+
 function formatDateRange(start: string | null, end: string | null): string {
   if (!start && !end) return '—';
-  if (start && end) return `${start.slice(0, 10)} → ${end.slice(0, 10)}`;
-  return (start ?? end ?? '').slice(0, 10);
+  if (start && end) return `${formatCompactDate(start)} → ${formatCompactDate(end)}`;
+  return formatCompactDate(start ?? end ?? '');
 }
 
 function compareTasksForHome(a: TaskWithStats, b: TaskWithStats): number {
@@ -446,7 +457,7 @@ export function DashboardPage({
       <div className="mx-auto max-w-[1360px] px-6 pb-16 lg:px-14">
         <NotionPageHeader
           hasCover={hasCover}
-          icon={<Cloud className="h-5 w-5 text-[#e07c45]" aria-hidden="true" />}
+          icon={<OwnBrainMark className="h-6 w-6" />}
           title="OwnBrain"
         />
 
@@ -631,20 +642,20 @@ export function DashboardPage({
                     <table className="w-full border-collapse text-left">
                       <thead>
                         <tr className="border-b border-[#2f2f2f] text-[11px] font-medium text-[#9b9b9b]">
-                          <th scope="col" className="py-2 pr-3 font-medium">
-                            Sprint Name
+                          <th scope="col" className="py-2 pr-2 font-medium">
+                            Sprint
                           </th>
-                          <th scope="col" className="py-2 px-2 font-medium">
-                            Sprint Status
+                          <th scope="col" className="py-2 px-1.5 font-medium whitespace-nowrap">
+                            Status
                           </th>
-                          <th scope="col" className="py-2 px-2 font-medium">
+                          <th scope="col" className="py-2 px-1.5 font-medium whitespace-nowrap">
                             Dates
                           </th>
-                          <th scope="col" className="py-2 px-2 text-right font-medium">
-                            Total Tasks
+                          <th scope="col" className="py-2 px-1.5 text-right font-medium whitespace-nowrap">
+                            Tasks
                           </th>
-                          <th scope="col" className="py-2 pl-2 font-medium">
-                            Completed Tasks
+                          <th scope="col" className="py-2 pl-1.5 font-medium whitespace-nowrap">
+                            Progress
                           </th>
                         </tr>
                       </thead>
@@ -661,8 +672,8 @@ export function DashboardPage({
                               key={sprint.id}
                               className="sb-row-vis group transition-colors duration-120 hover:bg-white/[0.03]"
                             >
-                              <td className="py-2 pr-3">
-                                <div className="flex min-w-0 items-center justify-between gap-2">
+                              <td className="max-w-[210px] py-2 pr-2">
+                                <div className="flex min-w-0 items-center justify-between gap-1.5">
                                   <button
                                     type="button"
                                     onClick={() => openEntity('sprint', sprint.id)}
@@ -680,7 +691,7 @@ export function DashboardPage({
                                   </button>
                                 </div>
                               </td>
-                              <td className="py-2 px-2">
+                              <td className="py-2 px-1.5 whitespace-nowrap">
                                 <InlineSelect<SprintStatus>
                                   value={sprint.sprint_status}
                                   options={SPRINT_STATUSES}
@@ -692,13 +703,13 @@ export function DashboardPage({
                                   }}
                                 />
                               </td>
-                              <td className="py-2 px-2 text-[12px] whitespace-nowrap tabular-nums text-[#9b9b9b]">
+                              <td className="py-2 px-1.5 text-[11.5px] whitespace-nowrap tabular-nums text-[#9b9b9b]">
                                 {formatDateRange(sprint.start_date, sprint.end_date)}
                               </td>
-                              <td className="py-2 px-2 text-right text-[12px] tabular-nums text-[#e8e8e8]">
+                              <td className="py-2 px-1.5 text-right text-[12px] whitespace-nowrap tabular-nums text-[#e8e8e8]">
                                 {sprint.total_tasks}
                               </td>
-                              <td className="py-2 pl-2">
+                              <td className="py-2 pl-1.5 whitespace-nowrap">
                                 <CircularProgressRing percentage={sprint.completion} />
                               </td>
                             </tr>

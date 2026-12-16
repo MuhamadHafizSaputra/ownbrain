@@ -11,6 +11,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useNavigation, useVaultActions, useVaultData } from '../context/VaultContext';
+import { OwnBrainIcon } from './OwnBrainLogo';
 import type { NavSection } from './contracts';
 
 interface SidebarProps {
@@ -77,6 +78,7 @@ export function Sidebar({ onOpenSearch, onOpenSettings }: SidebarProps) {
           onClick={() => navigate({ page: 'dashboard' })}
           className="flex w-full items-center gap-2 rounded-[4px] px-2 py-1 text-left transition-colors duration-120 ease-out hover:bg-white/[0.04]"
         >
+          <OwnBrainIcon className="h-5 w-5" />
           <span className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[#e8e8e8]">
             OwnBrain
           </span>

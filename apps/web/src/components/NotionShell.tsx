@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
-  BookOpen,
+  useCallback,
+  useEffect,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
+import {
   CheckSquare,
   ChevronLeft,
   ChevronRight,
-  Cloud,
   FileText,
   FolderKanban,
   PanelLeft,
@@ -17,7 +21,13 @@ import {
 } from 'lucide-react';
 import { useNavigation, useVaultData } from '../context/VaultContext';
 import type { RouteState } from './contracts';
+import { OwnBrainMark } from './OwnBrainLogo';
 import { Sidebar } from './Sidebar';
+
+type ChromeIconComponent = ComponentType<{
+  className?: string;
+  'aria-hidden'?: boolean | 'true' | 'false';
+}>;
 
 const SIDEBAR_STORAGE_KEY = 'sb_sidebar_open';
 
@@ -32,7 +42,7 @@ function readInitialSidebarOpen(): boolean {
   }
 }
 
-function getRouteIcon(route: RouteState) {
+function getRouteIcon(route: RouteState): { Icon: ChromeIconComponent; colorClass: string } {
   switch (route.page) {
     case 'projects':
       return { Icon: FolderKanban, colorClass: 'text-[#e07c45]' };
@@ -46,7 +56,7 @@ function getRouteIcon(route: RouteState) {
       return { Icon: Trash2, colorClass: 'text-[#9b9b9b]' };
     case 'dashboard':
     default:
-      return { Icon: Cloud, colorClass: 'text-[#e07c45]' };
+      return { Icon: OwnBrainMark, colorClass: '' };
   }
 }
 
@@ -133,20 +143,20 @@ export function NotionShell({
   const breadcrumbs: Array<{
     label: string;
     route?: RouteState;
-    icon: typeof BookOpen;
+    icon: ChromeIconComponent;
     iconClass?: string;
   }> = (() => {
     const items: Array<{
       label: string;
       route?: RouteState;
-      icon: typeof BookOpen;
+      icon: ChromeIconComponent;
       iconClass?: string;
     }> = [
       {
         label: 'OwnBrain',
         route: route.page === 'dashboard' ? undefined : { page: 'dashboard' },
-        icon: Cloud,
-        iconClass: 'text-[#e07c45]',
+        icon: OwnBrainMark,
+        iconClass: '',
       },
     ];
 
