@@ -31,6 +31,7 @@ import type {
 } from '@second-brain/core';
 import { api } from '../lib/api';
 import type { TasksPageProps } from '../components/contracts';
+import { NotionTaskArrowIcon } from '../components/NotionTaskCard';
 import {
   CompletionBar,
   InlineDatePicker,
@@ -218,6 +219,7 @@ function TasksTable({
                   <td className="px-3 py-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2">
+                        <NotionTaskArrowIcon className="h-3.5 w-3.5" />
                         <button
                           type="button"
                           onClick={() => openDrawer('task', task.id)}

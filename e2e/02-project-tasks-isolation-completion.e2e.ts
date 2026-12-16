@@ -20,23 +20,26 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await expect(page.getByPlaceholder('Project name...')).toHaveValue('Test Project A');
 
     // Verify initial Completion % is — (0 tasks)
-    const projectTasksSection = page.locator('section', { has: page.getByRole('heading', { name: 'Project tasks' }) });
+    const projectTasksSection = page.locator('section', {
+      has: page.getByRole('heading', { name: 'Project tasks' }),
+    });
     await expect(projectTasksSection).toBeVisible();
 
-    // D3a: Create 2 tasks inside Project A's To-do Kanban column via + New
-    const todoColumn = projectTasksSection
-      .locator('div.flex.min-h-\\[260px\\]')
-      .filter({ has: page.locator('span', { hasText: /^To-do$/ }) })
-      .first();
+    // D3a: Create 2 tasks inside Project A's To-do Kanban column via Notion inline card composer
+    const todoColumn = projectTasksSection.getByTestId('kanban-column-To-do');
 
-    await todoColumn.getByRole('button', { name: 'New task', exact: true }).click();
-    await todoColumn.getByPlaceholder('New project task...').fill('Alpha Task 1');
-    await todoColumn.getByRole('button', { name: 'Add', exact: true }).click();
+    // Task 1: committed via Enter
+    await todoColumn.getByTestId('kanban-bottom-add-To-do').click();
+    // "+ New task" button stays visible right underneath the editing card (Notion behavior)
+    await expect(todoColumn.getByTestId('kanban-bottom-add-To-do')).toBeVisible();
+    await todoColumn.getByPlaceholder('Type a name...').fill('Alpha Task 1');
+    await todoColumn.getByPlaceholder('Type a name...').press('Enter');
     await expect(todoColumn.getByText('Alpha Task 1')).toBeVisible();
 
-    await todoColumn.getByRole('button', { name: 'New task', exact: true }).click();
-    await todoColumn.getByPlaceholder('New project task...').fill('Alpha Task 2');
-    await todoColumn.getByRole('button', { name: 'Add', exact: true }).click();
+    // Task 2: committed via clicking outside (Notion auto-save without clicking an Add button)
+    await todoColumn.getByTestId('kanban-bottom-add-To-do').click();
+    await todoColumn.getByPlaceholder('Type a name...').fill('Alpha Task 2');
+    await projectTasksSection.getByRole('heading', { name: 'Project tasks' }).click();
     await expect(todoColumn.getByText('Alpha Task 2')).toBeVisible();
 
     // Verify Completion % is 0%
@@ -47,18 +50,17 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await page.getByText('Test Project B', { exact: true }).first().click();
     await expect(page.getByPlaceholder('Project name...')).toHaveValue('Test Project B');
 
-    const projBTasksSection = page.locator('section', { has: page.getByRole('heading', { name: 'Project tasks' }) });
+    const projBTasksSection = page.locator('section', {
+      has: page.getByRole('heading', { name: 'Project tasks' }),
+    });
     await expect(projBTasksSection.getByText('Alpha Task 1')).toHaveCount(0);
     await expect(projBTasksSection.getByText('Alpha Task 2')).toHaveCount(0);
 
     // Create a task inside Project B
-    const projBTodoCol = projBTasksSection
-      .locator('div.flex.min-h-\\[260px\\]')
-      .filter({ has: page.locator('span', { hasText: /^To-do$/ }) })
-      .first();
-    await projBTodoCol.getByRole('button', { name: 'New task', exact: true }).click();
-    await projBTodoCol.getByPlaceholder('New project task...').fill('Beta Task 1');
-    await projBTodoCol.getByRole('button', { name: 'Add', exact: true }).click();
+    const projBTodoCol = projBTasksSection.getByTestId('kanban-column-To-do');
+    await projBTodoCol.getByTestId('kanban-bottom-add-To-do').click();
+    await projBTodoCol.getByPlaceholder('Type a name...').fill('Beta Task 1');
+    await projBTodoCol.getByPlaceholder('Type a name...').press('Enter');
     await expect(projBTodoCol.getByText('Beta Task 1')).toBeVisible();
 
     // Switch back to Test Project A and verify Beta Task 1 never leaks
@@ -67,11 +69,10 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await expect(projectTasksSection.getByText('Beta Task 1')).toHaveCount(0);
 
     // Drag Alpha Task 1 from To-do column to Done column
-    const doneColumn = projectTasksSection
-      .locator('div.flex.min-h-\\[260px\\]')
-      .filter({ has: page.locator('span', { hasText: /^Done$/ }) })
+    const doneColumn = projectTasksSection.getByTestId('kanban-column-Done');
+    const alpha1Card = todoColumn
+      .locator('div.cursor-pointer', { hasText: 'Alpha Task 1' })
       .first();
-    const alpha1Card = todoColumn.locator('div.cursor-pointer', { hasText: 'Alpha Task 1' }).first();
 
     await dragWithPointer(page, alpha1Card, doneColumn);
 
@@ -108,10 +109,7 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     const projectTasksSection = page.locator('section', {
       has: page.getByRole('heading', { name: 'Project tasks' }),
     });
-    const todoColumn = projectTasksSection
-      .locator('div.flex.min-h-\\[260px\\]')
-      .filter({ has: page.locator('span', { hasText: /^To-do$/ }) })
-      .first();
+    const todoColumn = projectTasksSection.getByTestId('kanban-column-To-do');
 
     const tasksDir = path.join(getTempVaultPath(), 'tasks');
     const countTasksOnDisk = () =>
@@ -124,7 +122,7 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await expect(headerAddBtn).toHaveAttribute('title', 'New task');
     await headerAddBtn.click();
 
-    const composerInput = todoColumn.getByPlaceholder('New project task...');
+    const composerInput = todoColumn.getByPlaceholder('Type a name...');
     await expect(composerInput).toBeVisible();
     await composerInput.fill('Cancelled Header Draft');
     await composerInput.press('Escape');
@@ -187,12 +185,18 @@ test.describe('2. Project Tasks Isolation, Kanban Drag/Status & Live Completion 
     await expect(page.getByPlaceholder('Project name...')).toHaveValue('Test Project A');
     await expect(page.locator('.sb-editor-shell .ProseMirror')).toBeVisible();
 
-    // Open Header Quick Task in Side-Peek (TaskDetailView)
-    const headerQuickCard = page.getByText('Header Quick Task', { exact: true }).first();
+    // Open Header Quick Task in Side-Peek (TaskDetailView) and verify active blue card ring & Notion Task view
+    const headerQuickCard = page
+      .locator('div.cursor-pointer', { hasText: 'Header Quick Task' })
+      .first();
     await headerQuickCard.scrollIntoViewIfNeeded();
     await headerQuickCard.click();
     const drawer = page.getByLabel('Side peek drawer');
     await expect(drawer).toBeVisible();
+    await expect(headerQuickCard).toHaveAttribute('data-active-peek', 'true');
+    await expect(drawer.getByText('Relations')).toBeVisible();
+    await expect(drawer.getByRole('button', { name: /Add Sub-tasks/i })).toBeVisible();
+    await expect(drawer.getByPlaceholder('Callout title...').first()).toHaveValue("What's up?");
 
     const dueRow = drawer.getByTestId('prop-row-due');
     await expect(dueRow).toBeVisible();

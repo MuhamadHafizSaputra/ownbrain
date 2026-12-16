@@ -1,4 +1,4 @@
-import { memo, useMemo, useState, type ReactNode } from 'react';
+import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   DndContext,
   DragOverlay,
@@ -29,13 +29,19 @@ export interface KanbanColumnDef<T> {
   emptyLabel?: string;
 }
 
+export interface KanbanQuickComposerRenderOpts {
+  columnId: string;
+  onClose: () => void;
+  registerCommitHandler: (fn: () => Promise<boolean>) => void;
+}
+
 export interface KanbanBoardProps<T extends { id: string }> {
   columns: KanbanColumnDef<T>[];
   getItemId?: (item: T) => string;
   onMoveItem?: (itemId: string, targetColumnId: string) => void | Promise<void>;
   renderCard: (item: T, column: KanbanColumnDef<T>) => ReactNode;
   onQuickCreate?: (columnId: string, title: string) => void | Promise<void>;
-  renderQuickComposer?: (opts: { columnId: string; onClose: () => void }) => ReactNode;
+  renderQuickComposer?: (opts: KanbanQuickComposerRenderOpts) => ReactNode;
   quickCreateLabel?: string;
   quickCreatePlaceholder?: string;
   externalDndContext?: boolean;
@@ -88,7 +94,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
   getId: (item: T) => string;
   renderCard: (item: T, column: KanbanColumnDef<T>) => ReactNode;
   onQuickCreate?: (columnId: string, title: string) => void | Promise<void>;
-  renderQuickComposer?: (opts: { columnId: string; onClose: () => void }) => ReactNode;
+  renderQuickComposer?: (opts: KanbanQuickComposerRenderOpts) => ReactNode;
   quickCreateLabel: string;
   quickCreatePlaceholder: string;
 }) {
@@ -98,14 +104,26 @@ function DroppableKanbanColumn<T extends { id: string }>({
   });
 
   const [addingAt, setAddingAt] = useState<'top' | 'bottom' | null>(null);
+  const [composerSeq, setComposerSeq] = useState(0);
   const [title, setTitle] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const customCommitRef = useRef<(() => Promise<boolean>) | null>(null);
 
   const canQuickCreate = Boolean(renderQuickComposer || onQuickCreate);
 
   const handleCancel = () => {
+    customCommitRef.current = null;
     setAddingAt(null);
     setTitle('');
+  };
+
+  const openComposerAt = async (position: 'top' | 'bottom') => {
+    if (addingAt !== null && customCommitRef.current) {
+      await customCommitRef.current();
+    }
+    setComposerSeq((n) => n + 1);
+    setAddingAt(position);
   };
 
   const handleSubmit = async () => {
@@ -125,7 +143,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
 
   const renderBuiltinComposer = (position: 'top' | 'bottom') => (
     <div
-      key={position}
+      key={`${position}-${composerSeq}`}
       className="rounded-[6px] border border-[#3a3a3a] bg-[#252525] p-2.5"
     >
       <input
@@ -168,8 +186,14 @@ function DroppableKanbanColumn<T extends { id: string }>({
   const renderComposerForPosition = (position: 'top' | 'bottom') => {
     if (renderQuickComposer) {
       return (
-        <div key={position}>
-          {renderQuickComposer({ columnId: column.id, onClose: handleCancel })}
+        <div key={`${position}-${composerSeq}`}>
+          {renderQuickComposer({
+            columnId: column.id,
+            onClose: handleCancel,
+            registerCommitHandler: (fn) => {
+              customCommitRef.current = fn;
+            },
+          })}
         </div>
       );
     }
@@ -225,7 +249,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
         {canQuickCreate && (
           <button
             type="button"
-            onClick={() => setAddingAt('top')}
+            onClick={() => void openComposerAt('top')}
             title={quickCreateLabel}
             aria-label={`Add ${quickCreateLabel} to ${column.title}`}
             data-testid={`kanban-header-add-${column.id}`}
@@ -243,7 +267,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
         {canQuickCreate && addingAt === 'top' && renderComposerForPosition('top')}
 
         {column.items.length === 0 ? (
-          addingAt !== 'top' &&
+          addingAt === null &&
           !column.compactEmpty && (
             <div className="flex flex-1 items-center justify-center px-3 py-6 text-center text-[11px] text-[#6b6b6b]">
               {column.emptyLabel ?? 'Drop items here'}
@@ -260,16 +284,18 @@ function DroppableKanbanColumn<T extends { id: string }>({
           })
         )}
 
+        {canQuickCreate && addingAt === 'bottom' && renderQuickComposer && renderComposerForPosition('bottom')}
+
         {canQuickCreate && (
           <div className={column.compactEmpty ? 'pt-0.5' : 'mt-auto pt-1'}>
-            {addingAt === 'bottom' ? (
-              renderComposerForPosition('bottom')
+            {addingAt === 'bottom' && !renderQuickComposer ? (
+              renderBuiltinComposer('bottom')
             ) : (
               <button
                 type="button"
-                onClick={() => setAddingAt('bottom')}
+                onClick={() => void openComposerAt('bottom')}
                 data-testid={`kanban-bottom-add-${column.id}`}
-                className={`flex w-full items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] transition-colors duration-120 ${
+                className={`flex w-full items-center gap-1.5 rounded-[7px] px-2.5 py-1.5 text-[12px] transition-colors duration-120 ${
                   column.newButtonClass ??
                   'text-[#9b9b9b] hover:bg-white/[0.05] hover:text-[#e8e8e8]'
                 }`}
@@ -379,7 +405,7 @@ export function KanbanBoard<T extends { id: string }>({
 
       <DragOverlay>
         {activeEntry ? (
-          <div className="w-[260px] rounded-[6px] opacity-95 shadow-xl">
+          <div className="w-[260px] rounded-[8px] opacity-95 shadow-xl">
             {renderCard(
               activeEntry.item,
               columns.find((c) => c.id === activeEntry.columnId) ?? columns[0],

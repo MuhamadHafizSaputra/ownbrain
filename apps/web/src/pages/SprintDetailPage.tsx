@@ -25,6 +25,11 @@ import {
   StatusBadge,
 } from '../components/InlinePickers';
 import { KanbanBoard, type KanbanColumnDef } from '../components/KanbanBoard';
+import {
+  NOTION_TASK_COLUMN_STYLES,
+  NotionInlineTaskComposer,
+  NotionTaskBoardCard,
+} from '../components/NotionTaskCard';
 import { LazyMarkdownBlockEditor } from '../components/LazyMarkdownBlockEditor';
 import { BacklinksSection } from '../components/BacklinksSection';
 import { useNavigationActions, useVaultActions, useVaultData } from '../context/VaultContext';
@@ -173,16 +178,23 @@ export function SprintDetailPage({
     ? JUDUL_COLUMN_STYLES
     : JUDUL_COLUMN_STYLES.filter((col) => col.id !== 'Archived');
 
-  const kanbanColumns: KanbanColumnDef<TaskWithStats>[] = activeJudulColumns.map((col) => ({
-    id: col.id,
-    title: col.title,
-    accentColor: col.accentColor,
-    columnBgClass: col.columnBgClass,
-    columnBorderClass: col.columnBorderClass,
-    badgeClass: col.badgeClass,
-    items: sprintTasks.filter((t) => (t.judul ?? 'To-do') === col.id),
-    emptyLabel: `No ${col.title} tasks`,
-  }));
+  const kanbanColumns: KanbanColumnDef<TaskWithStats>[] = activeJudulColumns.map((col) => {
+    const nStyle = NOTION_TASK_COLUMN_STYLES[col.id];
+    return {
+      id: col.id,
+      title: col.title,
+      accentColor: nStyle.accentColor,
+      columnBgClass: nStyle.columnBgClass,
+      columnBorderClass: nStyle.columnBorderClass,
+      badgeClass: nStyle.badgeClass,
+      cardClass: nStyle.cardClass,
+      newButtonClass: nStyle.newButtonClass,
+      headerActionClass: nStyle.headerActionClass,
+      compactEmpty: true,
+      items: sprintTasks.filter((t) => (t.judul ?? 'To-do') === col.id),
+      emptyLabel: `No ${col.title} tasks`,
+    };
+  });
 
   return (
     <div
@@ -377,44 +389,28 @@ export function SprintDetailPage({
             onMoveItem={(taskId, targetColumnId) =>
               void updateTask(taskId, { judul: targetColumnId as TaskJudul })
             }
-            onQuickCreate={(columnId, title) =>
-              void createTask({
-                title,
-                judul: columnId as TaskJudul,
-                sprint_id: sprint.id,
-              })
-            }
+            renderQuickComposer={({ columnId, onClose, registerCommitHandler }) => {
+              const colStyle = NOTION_TASK_COLUMN_STYLES[columnId as TaskJudul];
+              return (
+                <NotionInlineTaskComposer
+                  defaults={{
+                    judul: columnId as TaskJudul,
+                    sprint_id: sprint.id,
+                  }}
+                  cardClass={colStyle?.cardClass}
+                  onClose={onClose}
+                  registerCommitHandler={registerCommitHandler}
+                />
+              );
+            }}
             quickCreateLabel="New task"
-            quickCreatePlaceholder="New sprint task..."
-            renderCard={(task) => (
-              <div
-                onClick={() => openDrawer('task', task.id)}
-                className="cursor-pointer rounded-[4px] border border-[#323232] bg-[#252525] p-2.5 transition-colors duration-120 hover:bg-[#2c2c2c]"
-              >
-                <div
-                  className={`text-[13px] font-medium ${
-                    task.judul === 'Done'
-                      ? 'text-[#9b9b9b] line-through'
-                      : 'text-[#e8e8e8]'
-                  }`}
-                >
-                  {task.title}
-                </div>
-                {(task.project_title || task.due || task.priority) && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-[#9b9b9b]">
-                    {task.priority && <PriorityBadge value={task.priority} />}
-                    {task.project_title && (
-                      <span className="inline-flex max-w-[160px] items-center gap-1 truncate rounded-[4px] border border-[#2f2f2f] bg-[#202020] px-1.5 py-0.5 text-[11px] text-[#d4d4d4]">
-                        <FolderKanban className="h-3 w-3 shrink-0 text-[#e07c45]" aria-hidden="true" />
-                        <span className="truncate">{task.project_title}</span>
-                      </span>
-                    )}
-                    {task.due && (
-                      <span className="tabular-nums">{task.due.slice(0, 10)}</span>
-                    )}
-                  </div>
-                )}
-              </div>
+            quickCreatePlaceholder="Type a name..."
+            renderCard={(task, col) => (
+              <NotionTaskBoardCard
+                task={task}
+                cardClass={col.cardClass}
+                showProjectName={task.project_title}
+              />
             )}
           />
         ) : (

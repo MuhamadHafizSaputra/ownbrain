@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Bell,
@@ -7,18 +7,19 @@ import {
   ChevronDown,
   ChevronUp,
   CircleDot,
-  Clock,
   Flag,
   FolderKanban,
   GitBranch,
   Layers,
   Link2,
+  ListTodo,
   Maximize2,
   Plus,
+  Sparkles,
   Tag,
+  Target,
   Trash2,
   Unlink,
-  X,
 } from 'lucide-react';
 import type {
   Priority,
@@ -28,9 +29,11 @@ import type {
 import {
   InlineDatePicker,
   InlineSelect,
+  PriorityBadge,
   StatusBadge,
   TagSelector,
 } from '../components/InlinePickers';
+import { NotionTaskArrowIcon } from '../components/NotionTaskCard';
 import { LazyMarkdownBlockEditor } from '../components/LazyMarkdownBlockEditor';
 import { BacklinksSection } from '../components/BacklinksSection';
 import { useNavigationActions, useVaultActions, useVaultData } from '../context/VaultContext';
@@ -44,25 +47,6 @@ export interface TaskDetailViewProps {
   compact?: boolean;
   onClose?: () => void;
   onOpenFullPage?: (id: string) => void;
-}
-
-function isoToLocalDatetimeInput(iso: string | null): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  const hh = String(date.getHours()).padStart(2, '0');
-  const mm = String(date.getMinutes()).padStart(2, '0');
-  return `${y}-${m}-${d}T${hh}:${mm}`;
-}
-
-function localDatetimeInputToIso(val: string): string | null {
-  if (!val) return null;
-  const date = new Date(val);
-  if (Number.isNaN(date.getTime())) return null;
-  return date.toISOString();
 }
 
 export function TaskDetailView({
@@ -86,6 +70,8 @@ export function TaskDetailView({
   const [addingSubtask, setAddingSubtask] = useState(false);
   const [linkingExisting, setLinkingExisting] = useState(false);
   const [showMoreProps, setShowMoreProps] = useState(false);
+
+  const editorWrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setTitleDraft(task?.title ?? '');
@@ -180,13 +166,18 @@ export function TaskDetailView({
     }
   };
 
-  const selectSurfaceBg = compact ? 'bg-[#202020]' : 'bg-[#191919]';
+  const focusEditorSurface = () => {
+    const editable = editorWrapRef.current?.querySelector<HTMLElement>('[contenteditable="true"]');
+    editable?.focus();
+  };
+
+  const bodyStartsWithCallout = body.trimStart().startsWith('>');
 
   return (
     <div
       className={
         compact
-          ? 'flex flex-col gap-5'
+          ? 'flex flex-col gap-4'
           : 'mx-auto max-w-[900px] space-y-6 px-6 py-8 lg:px-14'
       }
     >
@@ -223,39 +214,22 @@ export function TaskDetailView({
         </div>
       )}
 
-      {/* Flat Document Title & Quiet Context */}
-      <div className="flex flex-col gap-2">
-        {(task.over_5_minutes || task.project_status || task.parent_task_id) && (
-          <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-[#9b9b9b]">
-            {task.parent_task_id && (
-              <button
-                type="button"
-                onClick={() => handleOpenRelatedTask(task.parent_task_id!)}
-                className="inline-flex items-center gap-1 rounded-[4px] bg-[#252525] px-2 py-0.5 text-[#e8e8e8] transition-colors duration-120 hover:bg-[#2c2c2c]"
-              >
-                Parent: {task.parent_task_title ?? task.parent_task_id}
-              </button>
-            )}
-            {task.project_status && (
-              <span
-                title="Live Project Rollup status"
-                className="inline-flex items-center gap-1.5 text-[#9b9b9b]"
-              >
-                <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
-                Project Rollup: {task.project_status}
-              </span>
-            )}
-            {task.over_5_minutes && (
-              <span
-                title="Created more than 5 minutes ago"
-                className="inline-flex items-center gap-1 tabular-nums text-[#9b9b9b]"
-              >
-                <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                5 minutes
-              </span>
-            )}
+      {/* Notion Stacked Orange Arrow Icon + Bold Editable Task Title */}
+      <div className="flex flex-col gap-2.5">
+        {task.parent_task_id && (
+          <div className="flex items-center gap-2 font-mono text-[11.5px] text-[#9b9b9b]">
+            <button
+              type="button"
+              onClick={() => handleOpenRelatedTask(task.parent_task_id!)}
+              className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#252525] px-2 py-0.5 text-[#e8e8e8] transition-colors duration-120 hover:bg-[#2c2c2c]"
+            >
+              <NotionTaskArrowIcon className="h-3 w-3" />
+              <span>Parent: {task.parent_task_title ?? task.parent_task_id}</span>
+            </button>
           </div>
         )}
+
+        <NotionTaskArrowIcon className="h-7 w-7" />
 
         <input
           type="text"
@@ -268,12 +242,12 @@ export function TaskDetailView({
             }
           }}
           placeholder="Task name"
-          className="w-full bg-transparent font-mono text-[26px] leading-[34px] font-bold tracking-[-0.02em] text-[#e8e8e8] placeholder:text-[#6b6b6b] focus:outline-none"
+          className="w-full bg-transparent font-mono text-[28px] leading-[36px] font-bold tracking-[-0.02em] text-[#e8e8e8] placeholder:text-[#6b6b6b] focus:outline-none"
         />
       </div>
 
       {/* Single-Column Collapsible Property Rows */}
-      <div className="flex flex-col gap-1 font-mono text-[12px]" data-testid="task-properties">
+      <div className="flex flex-col gap-0.5 font-mono text-[12.5px]" data-testid="task-properties">
         <div
           className="sb-flat-prop flex items-center gap-3 rounded-[4px] px-1.5 py-1"
           data-testid="prop-row-judul"
@@ -286,7 +260,7 @@ export function TaskDetailView({
             <InlineSelect<TaskJudul>
               value={task.judul}
               options={TASK_JUDUL_VALUES}
-              placeholder="Blank"
+              placeholder="Empty"
               allowNull={true}
               onChange={(next) => void updateTask(task.id, { judul: next })}
             />
@@ -304,7 +278,7 @@ export function TaskDetailView({
           <div className="min-w-0 flex-1">
             <InlineDatePicker
               value={task.due}
-              placeholder="Set due date"
+              placeholder="Empty"
               includeTime={true}
               onChange={(next) => void updateTask(task.id, { due: next })}
             />
@@ -316,32 +290,39 @@ export function TaskDetailView({
           data-testid="prop-row-project"
         >
           <span className="inline-flex w-32 shrink-0 items-center gap-2 text-[#9b9b9b]">
-            <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
+            <Target className="h-3.5 w-3.5" aria-hidden="true" />
             Project
           </span>
-          <select
-            aria-label="Project"
-            value={task.project_id ?? ''}
-            onChange={(e) =>
-              void updateTask(task.id, {
-                project_id: e.target.value ? e.target.value : null,
-              })
-            }
-            className={`min-w-0 flex-1 rounded-[4px] bg-transparent px-1.5 py-1 text-[12px] text-[#e8e8e8] transition-colors duration-120 hover:bg-white/[0.06] focus:${selectSurfaceBg} focus:outline-none`}
-          >
-            <option value="" className="bg-[#252525] text-[#e8e8e8]">
-              None
-            </option>
-            {projects.map((p) => (
-              <option
-                key={p.id}
-                value={p.id}
-                className="bg-[#252525] text-[#e8e8e8]"
-              >
-                {p.title}
+          <div className="flex min-w-0 flex-1 items-center gap-1 px-1">
+            {task.project_id && (
+              <Target className="h-3.5 w-3.5 shrink-0 text-[#9b9b9b]" aria-hidden="true" />
+            )}
+            <select
+              aria-label="Project"
+              value={task.project_id ?? ''}
+              onChange={(e) =>
+                void updateTask(task.id, {
+                  project_id: e.target.value ? e.target.value : null,
+                })
+              }
+              className={`min-w-0 flex-1 cursor-pointer appearance-none rounded-[4px] bg-transparent px-1 py-0.5 text-[12.5px] transition-colors duration-120 hover:bg-white/[0.06] focus:bg-[#252525] focus:outline-none ${
+                task.project_id ? 'font-medium text-[#e8e8e8]' : 'text-[#6b6b6b]'
+              }`}
+            >
+              <option value="" className="bg-[#252525] text-[#9b9b9b]">
+                Empty
               </option>
-            ))}
-          </select>
+              {projects.map((p) => (
+                <option
+                  key={p.id}
+                  value={p.id}
+                  className="bg-[#252525] text-[#e8e8e8]"
+                >
+                  {p.title}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         <div
@@ -353,30 +334,17 @@ export function TaskDetailView({
             Reminder
           </span>
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-            <input
-              type="datetime-local"
-              value={isoToLocalDatetimeInput(task.reminder_at)}
-              onChange={(e) => {
-                const iso = localDatetimeInputToIso(e.target.value);
+            <InlineDatePicker
+              value={task.reminder_at}
+              placeholder="Empty"
+              includeTime={true}
+              onChange={(next) =>
                 void updateTask(task.id, {
-                  reminder_at: iso,
+                  reminder_at: next,
                   reminder_sent: false,
-                });
-              }}
-              className="rounded-[4px] bg-transparent px-1.5 py-1 text-[12px] tabular-nums text-[#e8e8e8] transition-colors duration-120 hover:bg-white/[0.06] focus:bg-[#252525] focus:outline-none"
+                })
+              }
             />
-            {task.reminder_at && (
-              <button
-                type="button"
-                onClick={() =>
-                  void updateTask(task.id, { reminder_at: null, reminder_sent: false })
-                }
-                className="rounded-[4px] p-1 text-[#9b9b9b] transition-colors duration-120 hover:bg-[#2c2c2c] hover:text-[#e8e8e8]"
-                title="Clear reminder"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            )}
             {task.reminder_sent && (
               <span className="rounded-full bg-[#1d3b2c] px-2 py-0.5 text-[11px] font-medium text-[#6fcf97]">
                 Sent
@@ -397,8 +365,9 @@ export function TaskDetailView({
             <InlineSelect<Priority>
               value={task.priority}
               options={PRIORITIES}
-              placeholder="None"
+              placeholder="Empty"
               allowNull={true}
+              renderOption={(opt) => <PriorityBadge value={opt} />}
               onChange={(next) => void updateTask(task.id, { priority: next })}
             />
           </div>
@@ -409,7 +378,7 @@ export function TaskDetailView({
           data-testid="toggle-more-properties"
           aria-expanded={showMoreProps}
           onClick={() => setShowMoreProps((v) => !v)}
-          className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-[4px] px-1.5 py-1 text-[12px] text-[#6b6b6b] transition-colors duration-120 hover:bg-white/[0.06] hover:text-[#e8e8e8]"
+          className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-[4px] px-1.5 py-1 text-[12px] text-[#7b7b7b] transition-colors duration-120 hover:bg-white/[0.06] hover:text-[#e8e8e8]"
         >
           {showMoreProps ? (
             <>
@@ -425,7 +394,7 @@ export function TaskDetailView({
         </button>
 
         {showMoreProps && (
-          <div className="flex flex-col gap-1 pt-1" data-testid="task-more-properties">
+          <div className="flex flex-col gap-0.5 pt-0.5" data-testid="task-more-properties">
             <div className="sb-flat-prop flex items-center gap-3 rounded-[4px] px-1.5 py-1">
               <span className="inline-flex w-32 shrink-0 items-center gap-2 text-[#9b9b9b]">
                 <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
@@ -434,7 +403,7 @@ export function TaskDetailView({
               <div className="min-w-0 flex-1">
                 <InlineDatePicker
                   value={task.due_end}
-                  placeholder="Set end date"
+                  placeholder="Empty"
                   includeTime={true}
                   onChange={(next) => void updateTask(task.id, { due_end: next })}
                 />
@@ -447,7 +416,7 @@ export function TaskDetailView({
                 Project Rollup
               </span>
               <span className="min-w-0 flex-1 px-1.5 text-[12px] text-[#e8e8e8]">
-                {task.project_status ?? '—'}
+                {task.project_status ? <StatusBadge value={task.project_status} /> : <span className="text-[#6b6b6b]">Empty</span>}
               </span>
             </div>
 
@@ -464,10 +433,12 @@ export function TaskDetailView({
                     sprint_id: e.target.value ? e.target.value : null,
                   })
                 }
-                className="min-w-0 flex-1 rounded-[4px] bg-transparent px-1.5 py-1 text-[12px] text-[#e8e8e8] transition-colors duration-120 hover:bg-white/[0.06] focus:bg-[#252525] focus:outline-none"
+                className={`min-w-0 flex-1 cursor-pointer appearance-none rounded-[4px] bg-transparent px-1.5 py-0.5 text-[12.5px] transition-colors duration-120 hover:bg-white/[0.06] focus:bg-[#252525] focus:outline-none ${
+                  task.sprint_id ? 'text-[#e8e8e8]' : 'text-[#6b6b6b]'
+                }`}
               >
-                <option value="" className="bg-[#252525] text-[#e8e8e8]">
-                  None
+                <option value="" className="bg-[#252525] text-[#9b9b9b]">
+                  Empty
                 </option>
                 {sprints.map((s) => (
                   <option
@@ -494,10 +465,12 @@ export function TaskDetailView({
                     parent_task_id: e.target.value ? e.target.value : null,
                   })
                 }
-                className="min-w-0 flex-1 rounded-[4px] bg-transparent px-1.5 py-1 text-[12px] text-[#e8e8e8] transition-colors duration-120 hover:bg-white/[0.06] focus:bg-[#252525] focus:outline-none"
+                className={`min-w-0 flex-1 cursor-pointer appearance-none rounded-[4px] bg-transparent px-1.5 py-0.5 text-[12.5px] transition-colors duration-120 hover:bg-white/[0.06] focus:bg-[#252525] focus:outline-none ${
+                  task.parent_task_id ? 'text-[#e8e8e8]' : 'text-[#6b6b6b]'
+                }`}
               >
-                <option value="" className="bg-[#252525] text-[#e8e8e8]">
-                  None
+                <option value="" className="bg-[#252525] text-[#9b9b9b]">
+                  Empty
                 </option>
                 {eligibleParentTasks.map((pt) => (
                   <option
@@ -532,114 +505,39 @@ export function TaskDetailView({
         )}
       </div>
 
-      {/* Flat Notion BlockNote Editor */}
-      <div className="border-t border-[#2f2f2f] pt-4">
-        {bodyLoading ? (
-          <div
-            aria-busy="true"
-            aria-label="Loading task notes"
-            className="animate-pulse rounded-[4px] border border-[#2f2f2f] bg-[#202020] p-4"
-            style={{ minHeight: compact ? 220 : 320 }}
-          />
-        ) : (
-          <LazyMarkdownBlockEditor
-            key={task.id}
-            markdown={body}
-            onChange={(nextMarkdown) => {
-              markLocalBody(nextMarkdown);
-              void updateTask(task.id, { body: nextMarkdown });
-            }}
-            onUploadAsset={uploadAsset}
-            placeholder="What's up? Write task details or press '/' for blocks..."
-            minHeight={compact ? 220 : 320}
-            className="sb-editor-shell-flat"
-          />
-        )}
-      </div>
-
-      {/* Sub-tasks Section */}
-      <section className="border-t border-[#2f2f2f] pt-4">
-        <div className="flex items-center justify-between gap-3 pb-3">
-          <div className="flex items-center gap-2">
-            <h3 className="font-mono text-[13px] font-semibold text-[#e8e8e8]">
-              Sub-tasks
-            </h3>
-            <span className="font-mono text-[11px] tabular-nums text-[#9b9b9b]">
-              {task.subtasks_done_count}/{task.subtasks_count}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
+      {/* Notion Relations Section (Add Sub-tasks) right above the Body Divider */}
+      <section className="flex flex-col gap-1.5 pt-1">
+        <div className="flex items-center justify-between px-1.5">
+          <span className="font-mono text-[11.5px] font-medium text-[#7b7b7b]">
+            Relations
+            {task.subtasks_count > 0 && (
+              <span className="ml-1.5 tabular-nums text-[#6b6b6b]">
+                ({task.subtasks_done_count}/{task.subtasks_count})
+              </span>
+            )}
+          </span>
+          {linkableSubtasks.length > 0 && (
             <button
               type="button"
               onClick={() => setLinkingExisting((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-[4px] px-2 py-1 font-mono text-[12px] text-[#9b9b9b] transition-colors duration-120 hover:bg-[#2c2c2c] hover:text-[#e8e8e8]"
+              className="inline-flex items-center gap-1 rounded-[4px] px-1.5 py-0.5 font-mono text-[11px] text-[#7b7b7b] transition-colors duration-120 hover:bg-white/[0.05] hover:text-[#e8e8e8]"
             >
-              <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <Link2 className="h-3 w-3" aria-hidden="true" />
               Link existing
             </button>
-            <button
-              type="button"
-              onClick={() => setAddingSubtask(true)}
-              className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#2f2f2f] bg-[#252525] px-2.5 py-1 font-mono text-[12px] text-[#e8e8e8] transition-colors duration-120 hover:bg-[#2c2c2c]"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add sub-task
-            </button>
-          </div>
+          )}
         </div>
 
-        {linkingExisting && (
-          <div className="mb-2 flex items-center gap-2 border-b border-[#2f2f2f] pb-3 font-mono text-[12px]">
-            <select
-              aria-label="Select existing task to link as sub-task"
-              defaultValue=""
-              onChange={(e) => {
-                const childId = e.target.value;
-                if (childId) {
-                  setLinkingExisting(false);
-                  void linkSubtask(task.id, childId);
-                }
-              }}
-              className="flex-1 rounded-[4px] border border-[#373737] bg-[#252525] px-2.5 py-1.5 text-[12px] text-[#e8e8e8] focus:border-[#2383e2] focus:outline-none"
-            >
-              <option value="" className="bg-[#252525] text-[#e8e8e8]">
-                Choose an existing task to link...
-              </option>
-              {linkableSubtasks.map((cand) => (
-                <option
-                  key={cand.id}
-                  value={cand.id}
-                  className="bg-[#252525] text-[#e8e8e8]"
-                >
-                  {cand.title}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              onClick={() => setLinkingExisting(false)}
-              className="rounded-[4px] px-2.5 py-1 text-[12px] text-[#9b9b9b] transition-colors duration-120 hover:bg-[#2c2c2c] hover:text-[#e8e8e8]"
-            >
-              Cancel
-            </button>
-          </div>
-        )}
-
-        <div className="divide-y divide-[#2f2f2f]">
-          {subtasks.length === 0 ? (
-            <p className="py-2 font-mono text-[12px] text-[#6b6b6b]">
-              No sub-tasks linked yet.
-            </p>
-          ) : (
-            subtasks.map((sub) => {
+        {subtasks.length > 0 && (
+          <div className="flex flex-col gap-0.5">
+            {subtasks.map((sub) => {
               const isDone = sub.judul === 'Done' || sub.judul === 'Archived';
               return (
                 <div
                   key={sub.id}
-                  className="group flex items-center justify-between gap-3 rounded-[4px] px-1.5 py-2 font-mono text-[13px] transition-colors duration-120 hover:bg-white/[0.03]"
+                  className="group flex items-center justify-between gap-2 rounded-[4px] px-1.5 py-1 font-mono text-[12.5px] transition-colors duration-120 hover:bg-white/[0.04]"
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <button
                       type="button"
                       onClick={() =>
@@ -656,47 +554,87 @@ export function TaskDetailView({
                     >
                       <Check className="h-3 w-3" />
                     </button>
+                    <NotionTaskArrowIcon className="h-3.5 w-3.5" />
                     <button
                       type="button"
                       onClick={() => handleOpenRelatedTask(sub.id)}
-                      className={`truncate text-left text-[13px] hover:underline ${
+                      className={`truncate text-left text-[12.5px] hover:underline ${
                         isDone ? 'text-[#6b6b6b] line-through' : 'text-[#e8e8e8]'
                       }`}
                     >
                       {sub.title}
                     </button>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <StatusBadge value={sub.judul} />
                     <button
                       type="button"
-                      onClick={() =>
-                        void updateTask(sub.id, { parent_task_id: null })
-                      }
+                      onClick={() => void updateTask(sub.id, { parent_task_id: null })}
                       title="Unlink sub-task"
                       className="rounded-[4px] p-1 text-[#6b6b6b] opacity-0 transition-opacity duration-120 hover:bg-[#2c2c2c] hover:text-[#e8e8e8] group-hover:opacity-100"
                     >
-                      <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Unlink className="h-3 w-3" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
               );
-            })
-          )}
-        </div>
+            })}
+          </div>
+        )}
 
-        {addingSubtask && (
+        {linkingExisting && (
+          <div className="flex items-center gap-2 px-1.5 py-1 font-mono text-[12px]">
+            <select
+              aria-label="Select existing task to link as sub-task"
+              defaultValue=""
+              onChange={(e) => {
+                const childId = e.target.value;
+                if (childId) {
+                  setLinkingExisting(false);
+                  void linkSubtask(task.id, childId);
+                }
+              }}
+              className="flex-1 rounded-[4px] border border-[#373737] bg-[#252525] px-2 py-1 text-[12px] text-[#e8e8e8] focus:border-[#2383e2] focus:outline-none"
+            >
+              <option value="" className="bg-[#252525] text-[#e8e8e8]">
+                Choose an existing task to link...
+              </option>
+              {linkableSubtasks.map((cand) => (
+                <option key={cand.id} value={cand.id} className="bg-[#252525] text-[#e8e8e8]">
+                  {cand.title}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setLinkingExisting(false)}
+              className="rounded-[4px] px-2 py-1 text-[11.5px] text-[#9b9b9b] hover:bg-[#2c2c2c] hover:text-[#e8e8e8]"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+
+        {addingSubtask ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
               void handleAddSubtask();
             }}
-            className="flex items-center gap-2 border-t border-[#2f2f2f] pt-3"
+            className="flex items-center gap-2 rounded-[5px] border border-[#373737] bg-[#222222] px-2.5 py-1.5"
           >
+            <NotionTaskArrowIcon className="h-3.5 w-3.5" />
             <input
               autoFocus
               type="text"
               value={newSubtaskTitle}
+              onBlur={() => {
+                if (newSubtaskTitle.trim()) {
+                  void handleAddSubtask();
+                } else {
+                  setAddingSubtask(false);
+                }
+              }}
               onChange={(e) => setNewSubtaskTitle(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === 'Escape') {
@@ -704,28 +642,67 @@ export function TaskDetailView({
                   setNewSubtaskTitle('');
                 }
               }}
-              placeholder="Sub-task title..."
-              className="flex-1 rounded-[4px] border border-[#373737] bg-[#252525] px-2.5 py-1.5 font-mono text-[13px] text-[#e8e8e8] placeholder:text-[#6b6b6b] focus:border-[#2383e2] focus:outline-none"
+              placeholder="Type sub-task name..."
+              className="flex-1 bg-transparent font-mono text-[12.5px] text-[#e8e8e8] placeholder:text-[#6b6b6b] focus:outline-none"
             />
-            <button
-              type="submit"
-              className="rounded-[4px] bg-[#2383e2] px-3 py-1.5 font-mono text-[12px] font-medium text-white transition-colors duration-120 hover:bg-[#1b74ce]"
-            >
-              Add
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAddingSubtask(false);
-                setNewSubtaskTitle('');
-              }}
-              className="rounded-[4px] px-2.5 py-1.5 font-mono text-[12px] text-[#9b9b9b] transition-colors duration-120 hover:bg-[#2c2c2c] hover:text-[#e8e8e8]"
-            >
-              Cancel
-            </button>
           </form>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setAddingSubtask(true)}
+            className="inline-flex w-fit items-center gap-2 rounded-[4px] px-1.5 py-1 font-mono text-[12.5px] text-[#7b7b7b] transition-colors duration-120 hover:bg-white/[0.05] hover:text-[#e8e8e8]"
+          >
+            <ListTodo className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Add Sub-tasks</span>
+            <Plus className="h-3 w-3 opacity-60" aria-hidden="true" />
+          </button>
         )}
       </section>
+
+      {/* Divider + Notion "What's up?" Callout Box + BlockNote Canvas */}
+      <div ref={editorWrapRef} className="flex flex-col gap-3 border-t border-[#2f2f2f] pt-4">
+        {!bodyStartsWithCallout && (
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={focusEditorSurface}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                focusEditorSurface();
+              }
+            }}
+            className="flex cursor-text items-center gap-2.5 rounded-[6px] border border-[#2f2f2f] bg-[#202020]/60 px-3.5 py-3 font-mono text-[13px] font-medium text-[#e8e8e8] transition-colors duration-120 hover:border-[#383838]"
+          >
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2a3644] text-[#7cc4fa]">
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+            </span>
+            <span>What&apos;s up?</span>
+          </div>
+        )}
+
+        {bodyLoading ? (
+          <div
+            aria-busy="true"
+            aria-label="Loading task notes"
+            className="animate-pulse rounded-[4px] border border-[#2f2f2f] bg-[#202020] p-4"
+            style={{ minHeight: compact ? 220 : 320 }}
+          />
+        ) : (
+          <LazyMarkdownBlockEditor
+            key={task.id}
+            markdown={body}
+            onChange={(nextMarkdown) => {
+              markLocalBody(nextMarkdown);
+              void updateTask(task.id, { body: nextMarkdown });
+            }}
+            onUploadAsset={uploadAsset}
+            placeholder="Type '/' to insert blocks..."
+            minHeight={compact ? 220 : 320}
+            className="sb-editor-shell-flat"
+          />
+        )}
+      </div>
 
       <BacklinksSection type="task" id={task.id} />
     </div>

@@ -1,6 +1,13 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronsRight, Maximize2, PanelLeft, PanelRight, Trash2 } from 'lucide-react';
+import {
+  ChevronsLeft,
+  ChevronsRight,
+  Maximize2,
+  PanelLeft,
+  PanelRight,
+  Trash2,
+} from 'lucide-react';
 import { useVaultActions } from '../context/VaultContext';
 import type { SidePeekDrawerProps } from './contracts';
 
@@ -19,17 +26,17 @@ const SprintDetailPage = lazy(() =>
 
 const STORAGE_WIDTH_KEY = 'sb_drawer_width';
 const STORAGE_SIDE_KEY = 'sb_drawer_side';
-const DEFAULT_DRAWER_WIDTH = 680;
+export const DEFAULT_DRAWER_WIDTH = 640;
 const MIN_DRAWER_WIDTH = 380;
+export const DRAWER_LAYOUT_EVENT = 'ownbrain:drawer-layout';
 
-type DrawerSide = 'left' | 'right';
+export type DrawerSide = 'left' | 'right';
 
-const TYPE_LABELS = {
-  project: 'Project',
-  task: 'Task',
-  note: 'Note',
-  sprint: 'Sprint',
-} as const;
+export interface DrawerLayoutDetail {
+  open: boolean;
+  side: DrawerSide;
+  width: number;
+}
 
 function getMaxDrawerWidth(): number {
   if (typeof window === 'undefined') {
@@ -46,7 +53,7 @@ function clampDrawerWidth(raw: number): number {
   return Math.min(max, Math.max(MIN_DRAWER_WIDTH, Math.round(raw)));
 }
 
-function readStoredWidth(): number {
+export function readStoredDrawerWidth(): number {
   try {
     const raw = window.localStorage.getItem(STORAGE_WIDTH_KEY);
     if (raw !== null) {
@@ -61,7 +68,7 @@ function readStoredWidth(): number {
   return clampDrawerWidth(DEFAULT_DRAWER_WIDTH);
 }
 
-function readStoredSide(): DrawerSide {
+export function readStoredDrawerSide(): DrawerSide {
   try {
     const raw = window.localStorage.getItem(STORAGE_SIDE_KEY);
     if (raw === 'left' || raw === 'right') {
@@ -81,17 +88,32 @@ function persistDrawerPref(key: string, value: string): void {
   }
 }
 
+function broadcastDrawerLayout(detail: DrawerLayoutDetail): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  window.dispatchEvent(new CustomEvent<DrawerLayoutDetail>(DRAWER_LAYOUT_EVENT, { detail }));
+}
+
 export function SidePeekDrawer({
   target,
   onClose,
   onOpenFullPage,
 }: SidePeekDrawerProps) {
   const { deleteItem } = useVaultActions();
-  const [width, setWidth] = useState<number>(readStoredWidth);
-  const [side, setSide] = useState<DrawerSide>(readStoredSide);
+  const [width, setWidth] = useState<number>(readStoredDrawerWidth);
+  const [side, setSide] = useState<DrawerSide>(readStoredDrawerSide);
   const [isDragging, setIsDragging] = useState(false);
 
   const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    broadcastDrawerLayout({
+      open: Boolean(target),
+      side,
+      width,
+    });
+  }, [target, side, width]);
 
   useEffect(() => {
     const onResize = () => {
@@ -104,6 +126,7 @@ export function SidePeekDrawer({
   useEffect(() => {
     return () => {
       dragCleanupRef.current?.();
+      broadcastDrawerLayout({ open: false, side: 'right', width: DEFAULT_DRAWER_WIDTH });
     };
   }, []);
 
@@ -194,7 +217,7 @@ export function SidePeekDrawer({
   const drawerEl = (
     <aside
       style={{ width: `${width}px`, maxWidth: '85vw' }}
-      className={`fixed top-0 bottom-0 z-50 flex h-full flex-col bg-[#202020] shadow-2xl ${
+      className={`fixed top-[38px] bottom-0 z-50 flex flex-col bg-[#191919] ${
         side === 'right'
           ? 'right-0 border-l border-[#2f2f2f]'
           : 'left-0 border-r border-[#2f2f2f]'
@@ -214,7 +237,7 @@ export function SidePeekDrawer({
         }`}
       >
         <div
-          className={`mx-auto h-full w-px transition-colors duration-120 ${
+          className={`mx-auto h-full w-[2px] transition-colors duration-120 ${
             isDragging
               ? 'bg-[#2383e2]'
               : 'bg-transparent group-hover:bg-[#4a4a4a]'
@@ -222,58 +245,61 @@ export function SidePeekDrawer({
         />
       </div>
 
-      <div className="flex items-center justify-between border-b border-[#2f2f2f] bg-[#202020] px-4 py-2.5">
-        <div className="flex items-center gap-2">
+      {/* Minimal Notion Side-Peek Top Chrome Bar */}
+      <div className="flex h-[42px] shrink-0 items-center justify-between px-3.5">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[4px] p-1 text-[#9b9b9b] transition-colors duration-120 ease-out hover:bg-[#2c2c2c] hover:text-[#e8e8e8]"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#9b9b9b] transition-colors duration-120 ease-out hover:bg-[#2a2a2a] hover:text-[#e8e8e8]"
             aria-label="Close drawer"
             title="Close side peek"
           >
-            <ChevronsRight className="h-4 w-4" />
+            {side === 'right' ? (
+              <ChevronsRight className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <ChevronsLeft className="h-4 w-4" aria-hidden="true" />
+            )}
           </button>
           <button
             type="button"
             onClick={() => onOpenFullPage(target.type, target.id)}
-            className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#2f2f2f] bg-[#252525] px-2.5 py-1 text-[12px] text-[#e8e8e8] transition-colors duration-120 ease-out hover:bg-[#2c2c2c]"
+            aria-label="Open Full Page"
+            title="Open in full page"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#9b9b9b] transition-colors duration-120 ease-out hover:bg-[#2a2a2a] hover:text-[#e8e8e8]"
           >
-            <Maximize2 className="h-3.5 w-3.5 text-[#9b9b9b]" />
-            Open Full Page
+            <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-          <span className="text-[12px] text-[#6b6b6b]">
-            {TYPE_LABELS[target.type]}
-          </span>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
             data-testid="drawer-dock-toggle"
             onClick={handleToggleSide}
             aria-label={side === 'right' ? 'Dock left' : 'Dock right'}
             title={side === 'right' ? 'Dock left' : 'Dock right'}
-            className="rounded-[4px] p-1.5 text-[#9b9b9b] transition-colors duration-120 ease-out hover:bg-[#2c2c2c] hover:text-[#e8e8e8]"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#9b9b9b] transition-colors duration-120 ease-out hover:bg-[#2a2a2a] hover:text-[#e8e8e8]"
           >
             {side === 'right' ? (
-              <PanelLeft className="h-4 w-4" />
+              <PanelLeft className="h-4 w-4" aria-hidden="true" />
             ) : (
-              <PanelRight className="h-4 w-4" />
+              <PanelRight className="h-4 w-4" aria-hidden="true" />
             )}
           </button>
           <button
             type="button"
             onClick={() => void handleDelete()}
-            className="inline-flex items-center gap-1 rounded-[4px] px-2 py-1 text-[12px] text-[#ff8a8a] transition-colors duration-120 ease-out hover:bg-[#4d2424]"
+            aria-label="Delete"
             title="Move to Trash"
+            className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] text-[#9b9b9b] transition-colors duration-120 ease-out hover:bg-[#4d2424] hover:text-[#ff8a8a]"
           >
-            <Trash2 className="h-3.5 w-3.5" />
-            Delete
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-5">
+      <div className="flex-1 overflow-y-auto px-8 pt-4 pb-12">
         <Suspense
           fallback={
             <div className="flex h-48 items-center justify-center text-[13px] text-[#9b9b9b]">

@@ -350,6 +350,7 @@ export function InlineSelect<T extends string>({
         createPortal(
           <div
             ref={menuRef}
+            data-floating-picker="true"
             onClick={(e) => e.stopPropagation()}
             style={{
               ...(coords.top !== undefined ? { top: coords.top } : {}),
@@ -493,6 +494,7 @@ export function TagSelector({
         createPortal(
           <div
             ref={menuRef}
+            data-floating-picker="true"
             onClick={(e) => e.stopPropagation()}
             style={{
               ...(coords.top !== undefined ? { top: coords.top } : {}),

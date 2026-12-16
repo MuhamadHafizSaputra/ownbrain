@@ -192,7 +192,10 @@ test.describe('3. All Views, Ergonomics, Tags, Assets, Ctrl+K, Settings & Trash'
     await modalTitleInput.press('Enter');
 
     // Set Priority = High and Project = Test Project A inside Center Peek Modal
-    await centerModal.getByRole('button', { name: 'None', exact: true }).click();
+    await centerModal
+      .getByTestId('prop-row-priority')
+      .getByRole('button', { name: 'Empty', exact: true })
+      .click();
     await page.getByRole('button', { name: 'High', exact: true }).last().click();
     await centerModal.getByLabel('Project').selectOption({ label: 'Test Project A' });
 

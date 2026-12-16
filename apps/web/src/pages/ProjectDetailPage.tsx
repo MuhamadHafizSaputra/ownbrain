@@ -37,6 +37,12 @@ import {
   TagSelector,
 } from '../components/InlinePickers';
 import { KanbanBoard, type KanbanColumnDef } from '../components/KanbanBoard';
+import {
+  NOTION_TASK_COLUMN_STYLES,
+  NotionInlineTaskComposer,
+  NotionTaskArrowIcon,
+  NotionTaskBoardCard,
+} from '../components/NotionTaskCard';
 import { NotionViewToolbar, type NotionViewTab } from '../components/NotionPrimitives';
 import { LazyMarkdownBlockEditor } from '../components/LazyMarkdownBlockEditor';
 import { BacklinksSection } from '../components/BacklinksSection';
@@ -44,36 +50,6 @@ import { useEntityBody } from '../lib/useEntityBody';
 import type { ProjectDetailPageProps } from '../components/contracts';
 
 type ProjectTaskTab = 'board' | 'tasks';
-
-const TASK_COLUMN_STYLE: Record<
-  TaskJudul,
-  { columnBgClass: string; columnBorderClass: string; badgeClass: string; accentColor: string }
-> = {
-  'To-do': {
-    columnBgClass: 'bg-[#241c17]',
-    columnBorderClass: 'border-[#3a2c22]',
-    badgeClass: 'bg-[#373737] text-[#d4d4d4]',
-    accentColor: '#9b9b9b',
-  },
-  'In Progress': {
-    columnBgClass: 'bg-[#19232c]',
-    columnBorderClass: 'border-[#253646]',
-    badgeClass: 'bg-[#1d3a4f] text-[#7cc4fa]',
-    accentColor: '#7cc4fa',
-  },
-  Done: {
-    columnBgClass: 'bg-[#18241d]',
-    columnBorderClass: 'border-[#273c2f]',
-    badgeClass: 'bg-[#1d3b2c] text-[#6fcf97]',
-    accentColor: '#6fcf97',
-  },
-  Archived: {
-    columnBgClass: 'bg-[#1e1e1e]',
-    columnBorderClass: 'border-[#2e2e2e]',
-    badgeClass: 'bg-[#2a2a2a] text-[#7f7f7f]',
-    accentColor: '#7f7f7f',
-  },
-};
 
 const TASK_TABS: ReadonlyArray<NotionViewTab<ProjectTaskTab>> = [
   { id: 'board', label: 'Board', icon: <Kanban className="h-3.5 w-3.5" aria-hidden="true" /> },
@@ -147,8 +123,14 @@ export function ProjectDetailPage({
     }
   };
 
-  const taskColumns: KanbanColumnDef<TaskWithStats>[] = TASK_JUDUL_VALUES.map((judul) => {
-    const style = TASK_COLUMN_STYLE[judul];
+  const visibleTaskStatuses: readonly TaskJudul[] = projectTasks.some(
+    (t) => t.judul === 'Archived',
+  )
+    ? TASK_JUDUL_VALUES
+    : (['To-do', 'In Progress', 'Done'] as const);
+
+  const taskColumns: KanbanColumnDef<TaskWithStats>[] = visibleTaskStatuses.map((judul) => {
+    const style = NOTION_TASK_COLUMN_STYLES[judul];
     return {
       id: judul,
       title: judul,
@@ -156,6 +138,10 @@ export function ProjectDetailPage({
       columnBgClass: style.columnBgClass,
       columnBorderClass: style.columnBorderClass,
       badgeClass: style.badgeClass,
+      cardClass: style.cardClass,
+      newButtonClass: style.newButtonClass,
+      headerActionClass: style.headerActionClass,
+      compactEmpty: true,
       items: projectTasks.filter((t) => (t.judul ?? 'To-do') === judul),
       emptyLabel: `No ${judul} tasks`,
     };
@@ -491,8 +477,7 @@ export function ProjectDetailPage({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-2">
-              <CheckSquare className="h-4 w-4 text-[#9b9b9b]" aria-hidden="true" />
-              <h2 className="text-[14px] font-semibold text-[#e8e8e8]">Project Tasks</h2>
+              <h2 className="text-[15px] font-bold text-[#e8e8e8]">Project tasks</h2>
               <span className="text-[12px] tabular-nums text-[#6b6b6b]">
                 {projectTasks.length}
               </span>
@@ -509,6 +494,16 @@ export function ProjectDetailPage({
           tabs={TASK_TABS}
           activeTab={taskTab}
           onTabChange={setTaskTab}
+          onNewClick={() => {
+            void (async () => {
+              const created = await createTask({
+                title: 'New task',
+                judul: 'To-do',
+                project_id: project.id,
+              });
+              openDrawer('task', created.id);
+            })();
+          }}
         />
 
         {taskTab === 'board' ? (
@@ -517,35 +512,24 @@ export function ProjectDetailPage({
             onMoveItem={(taskId, targetColumnId) =>
               void updateTask(taskId, { judul: targetColumnId as TaskJudul })
             }
-            onQuickCreate={(columnId, title) =>
-              handleQuickCreateTask(columnId as TaskJudul, title)
-            }
+            renderQuickComposer={({ columnId, onClose, registerCommitHandler }) => {
+              const colStyle = NOTION_TASK_COLUMN_STYLES[columnId as TaskJudul];
+              return (
+                <NotionInlineTaskComposer
+                  defaults={{
+                    project_id: project.id,
+                    judul: columnId as TaskJudul,
+                  }}
+                  cardClass={colStyle?.cardClass}
+                  onClose={onClose}
+                  registerCommitHandler={registerCommitHandler}
+                />
+              );
+            }}
             quickCreateLabel="New task"
-            quickCreatePlaceholder="New project task..."
-            renderCard={(task) => (
-              <div
-                onClick={() => openDrawer('task', task.id)}
-                className="cursor-pointer rounded-[6px] border border-[#323232] bg-[#252525] p-3 transition-colors duration-120 hover:bg-[#2c2c2c]"
-              >
-                <div className="text-[13px] font-medium text-[#e8e8e8]">
-                  {task.title}
-                </div>
-                {(task.priority || task.due || task.subtasks_count > 0) && (
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    {task.priority && <PriorityBadge value={task.priority} />}
-                    {task.due && (
-                      <span className="rounded-[4px] bg-[#191919] px-1.5 py-0.5 text-[11px] tabular-nums text-[#9b9b9b]">
-                        {task.due.slice(0, 10)}
-                      </span>
-                    )}
-                    {task.subtasks_count > 0 && (
-                      <span className="rounded-[4px] bg-[#191919] px-1.5 py-0.5 text-[11px] tabular-nums text-[#9b9b9b]">
-                        {task.subtasks_done_count}/{task.subtasks_count} sub
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
+            quickCreatePlaceholder="Type a name..."
+            renderCard={(task, col) => (
+              <NotionTaskBoardCard task={task} cardClass={col.cardClass} />
             )}
           />
         ) : (
@@ -573,7 +557,10 @@ export function ProjectDetailPage({
                         className="sb-row-vis cursor-pointer transition-colors duration-120 hover:bg-white/[0.04]"
                       >
                         <td className="px-2 py-2 text-[13px] font-medium text-[#e8e8e8]">
-                          {task.title}
+                          <span className="inline-flex items-center gap-2">
+                            <NotionTaskArrowIcon className="h-3.5 w-3.5" />
+                            <span>{task.title}</span>
+                          </span>
                         </td>
                         <td className="px-2 py-1.5">
                           <InlineSelect<TaskJudul>

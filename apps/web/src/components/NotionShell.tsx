@@ -19,9 +19,15 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useNavigation, useVaultData } from '../context/VaultContext';
+import { useDrawer, useNavigation, useVaultData } from '../context/VaultContext';
 import type { RouteState } from './contracts';
 import { OwnBrainMark } from './OwnBrainLogo';
+import {
+  DRAWER_LAYOUT_EVENT,
+  readStoredDrawerSide,
+  readStoredDrawerWidth,
+  type DrawerLayoutDetail,
+} from './SidePeekDrawer';
 import { Sidebar } from './Sidebar';
 
 type ChromeIconComponent = ComponentType<{
@@ -85,8 +91,41 @@ export function NotionShell({
     closeTab,
   } = useNavigation();
   const { projects, tasks, notes, sprints } = useVaultData();
+  const { drawerTarget } = useDrawer();
 
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(readInitialSidebarOpen);
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1440,
+  );
+  const [drawerLayout, setDrawerLayout] = useState<DrawerLayoutDetail>(() => ({
+    open: Boolean(drawerTarget),
+    side: readStoredDrawerSide(),
+    width: readStoredDrawerWidth(),
+  }));
+
+  useEffect(() => {
+    const onDrawerLayout = (event: Event) => {
+      const detail = (event as CustomEvent<DrawerLayoutDetail>).detail;
+      if (detail) {
+        setDrawerLayout(detail);
+      }
+    };
+    const onWindowResize = () => {
+      setViewportWidth(window.innerWidth);
+    };
+    window.addEventListener(DRAWER_LAYOUT_EVENT, onDrawerLayout);
+    window.addEventListener('resize', onWindowResize);
+    return () => {
+      window.removeEventListener(DRAWER_LAYOUT_EVENT, onDrawerLayout);
+      window.removeEventListener('resize', onWindowResize);
+    };
+  }, []);
+
+  const isDrawerOpen = Boolean(drawerTarget);
+  const splitOffsetPx =
+    isDrawerOpen && viewportWidth >= 900
+      ? Math.min(drawerLayout.width, Math.max(0, viewportWidth - 360))
+      : 0;
 
   const toggleSidebar = useCallback(() => {
     setSidebarOpen((prev) => {
@@ -344,7 +383,15 @@ export function NotionShell({
       </header>
 
       {/* Main Row: Optional Sidebar + Workspace Column */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div
+        style={{
+          paddingRight:
+            splitOffsetPx > 0 && drawerLayout.side === 'right' ? `${splitOffsetPx}px` : undefined,
+          paddingLeft:
+            splitOffsetPx > 0 && drawerLayout.side === 'left' ? `${splitOffsetPx}px` : undefined,
+        }}
+        className="flex min-h-0 flex-1 overflow-hidden"
+      >
         {sidebarOpen && (
           <Sidebar onOpenSearch={onOpenSearch} onOpenSettings={onOpenSettings} />
         )}
