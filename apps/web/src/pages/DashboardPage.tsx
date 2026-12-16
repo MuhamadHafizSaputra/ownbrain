@@ -169,7 +169,7 @@ export function DashboardPage({
   onOpenEntity?: (type: EntityType, id: string) => void;
   onOpenSettings?: () => void;
 }) {
-  const { projects, tasks, sprints, todayTasks, systemInfo, lastEvent } = useVaultData();
+  const { projects, tasks, sprints, systemInfo, lastEvent } = useVaultData();
   const {
     createProject,
     updateProject,
@@ -288,23 +288,27 @@ export function DashboardPage({
 
   const todayIso = getLocalTodayIso();
 
-  const incompleteTodayAndOverdueTasks = useMemo<TaskWithStats[]>(() => {
+  const incompleteTodayTasks = useMemo<TaskWithStats[]>(() => {
     return tasks
       .filter(
         (t) =>
           Boolean(t.due) &&
-          t.due!.slice(0, 10) <= todayIso &&
-          t.judul !== 'Done' &&
-          t.judul !== 'Archived',
+          t.due!.slice(0, 10) === todayIso &&
+          (t.judul === 'To-do' || t.judul === 'In Progress'),
       )
       .sort(compareTasksForHome);
   }, [tasks, todayIso]);
 
   const allTodayTasks = useMemo<TaskWithStats[]>(() => {
-    return todayTasks
-      .filter((t) => t.judul === 'To-do' || t.judul === 'In Progress' || t.judul === 'Done')
+    return tasks
+      .filter(
+        (t) =>
+          Boolean(t.due) &&
+          t.due!.slice(0, 10) === todayIso &&
+          (t.judul === 'To-do' || t.judul === 'In Progress' || t.judul === 'Done'),
+      )
       .sort(compareTasksForHome);
-  }, [todayTasks]);
+  }, [tasks, todayIso]);
 
   const openTasks = useMemo<TaskWithStats[]>(() => {
     return tasks
@@ -315,13 +319,13 @@ export function DashboardPage({
   const displayedDailyTasks = useMemo<TaskWithStats[]>(() => {
     switch (dailyTasksTab) {
       case 'today':
-        return incompleteTodayAndOverdueTasks;
+        return incompleteTodayTasks;
       case 'all-today':
         return allTodayTasks;
       case 'table':
         return openTasks;
     }
-  }, [dailyTasksTab, incompleteTodayAndOverdueTasks, allTodayTasks, openTasks]);
+  }, [dailyTasksTab, incompleteTodayTasks, allTodayTasks, openTasks]);
 
   const sortedSprints = useMemo<SprintWithStats[]>(() => {
     return [...sprints].sort((a, b) => {
@@ -377,7 +381,7 @@ export function DashboardPage({
   };
 
   const dailyTasksTabs: ReadonlyArray<NotionViewTab<DailyTasksTab>> = [
-    { id: 'today', label: 'Today', count: incompleteTodayAndOverdueTasks.length },
+    { id: 'today', label: 'Today', count: incompleteTodayTasks.length },
     { id: 'all-today', label: 'All Today', count: allTodayTasks.length },
     { id: 'table', label: 'Table', count: openTasks.length },
   ];

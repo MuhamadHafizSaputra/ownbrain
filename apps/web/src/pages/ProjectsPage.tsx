@@ -62,53 +62,89 @@ const PLAN_TAG_PREFIX = 'plan-tag:';
 const PLAN_ARCHIVE_PREFIX = 'plan-archive:';
 const ACTIVE_STATUS_PREFIX = 'active-status:';
 
-const PLAN_TAG_STYLE: Record<
-  string,
-  { columnBgClass: string; columnBorderClass: string; badgeClass: string }
-> = {
-  Work: {
-    columnBgClass: 'bg-[#19232c]',
-    columnBorderClass: 'border-[#253646]',
-    badgeClass: 'bg-[#1d3a4f] text-[#7cc4fa]',
-  },
-  Study: {
-    columnBgClass: 'bg-[#211c2b]',
-    columnBorderClass: 'border-[#332a45]',
-    badgeClass: 'bg-[#2e2444] text-[#c3a6ff]',
-  },
-  Personal: {
-    columnBgClass: 'bg-[#18241d]',
-    columnBorderClass: 'border-[#273c2f]',
-    badgeClass: 'bg-[#1d3b2c] text-[#6fcf97]',
-  },
-  Collegue: {
-    columnBgClass: 'bg-[#241c17]',
-    columnBorderClass: 'border-[#3a2c22]',
-    badgeClass: 'bg-[#4a311f] text-[#f5a962]',
-  },
-  Project: {
-    columnBgClass: 'bg-[#222222]',
-    columnBorderClass: 'border-[#333333]',
-    badgeClass: 'bg-[#373737] text-[#d4d4d4]',
-  },
+interface ProjectColumnPalette {
+  columnBgClass: string;
+  columnBorderClass: string;
+  badgeClass: string;
+  cardClass: string;
+  newButtonClass: string;
+  headerActionClass: string;
+  accentColor?: string;
+}
+
+const BLUE_PALETTE: ProjectColumnPalette = {
+  columnBgClass: 'bg-[#1a2027]',
+  columnBorderClass: 'border-[#212c38]',
+  badgeClass: 'bg-[#245585] text-[#d3e8ff]',
+  cardClass: 'border-[#283a4f] bg-[#213041] hover:bg-[#27394d]',
+  newButtonClass:
+    'border border-[#26384b] text-[#4b91d6] hover:bg-[#213041]/80 hover:text-[#7cc4fa]',
+  headerActionClass: 'text-[#4b91d6] hover:bg-[#213041] hover:text-[#7cc4fa]',
+  accentColor: '#4ea1f3',
 };
 
-const ACTIVE_COLUMN_STYLE: Record<
-  'In Progress' | 'Done',
-  { columnBgClass: string; columnBorderClass: string; badgeClass: string; accentColor: string }
-> = {
-  'In Progress': {
-    columnBgClass: 'bg-[#19232c]',
-    columnBorderClass: 'border-[#253646]',
-    badgeClass: 'bg-[#1d3a4f] text-[#7cc4fa]',
-    accentColor: '#7cc4fa',
-  },
-  Done: {
-    columnBgClass: 'bg-[#18241d]',
-    columnBorderClass: 'border-[#273c2f]',
-    badgeClass: 'bg-[#1d3b2c] text-[#6fcf97]',
-    accentColor: '#6fcf97',
-  },
+const GREEN_PALETTE: ProjectColumnPalette = {
+  columnBgClass: 'bg-[#19221d]',
+  columnBorderClass: 'border-[#223028]',
+  badgeClass: 'bg-[#224733] text-[#c2f0d5]',
+  cardClass: 'border-[#2c4034] bg-[#23332a] hover:bg-[#293c31]',
+  newButtonClass:
+    'border border-[#293d31] text-[#55a87a] hover:bg-[#23332a]/80 hover:text-[#7fd3a4]',
+  headerActionClass: 'text-[#55a87a] hover:bg-[#23332a] hover:text-[#7fd3a4]',
+  accentColor: '#52c488',
+};
+
+const BROWN_PALETTE: ProjectColumnPalette = {
+  columnBgClass: 'bg-[#241f1c]',
+  columnBorderClass: 'border-[#312924]',
+  badgeClass: 'bg-[#493223] text-[#f0b78e]',
+  cardClass: 'border-[#3d312a] bg-[#2f2621] hover:bg-[#372c26]',
+  newButtonClass:
+    'border border-[#382d26] text-[#c78d65] hover:bg-[#2f2621]/80 hover:text-[#e8a97e]',
+  headerActionClass: 'text-[#c78d65] hover:bg-[#2f2621] hover:text-[#e8a97e]',
+};
+
+const PURPLE_PALETTE: ProjectColumnPalette = {
+  columnBgClass: 'bg-[#201c27]',
+  columnBorderClass: 'border-[#2d2638]',
+  badgeClass: 'bg-[#382952] text-[#d9c6ff]',
+  cardClass: 'border-[#382e4a] bg-[#2a2338] hover:bg-[#312942]',
+  newButtonClass:
+    'border border-[#352b46] text-[#a385e0] hover:bg-[#2a2338]/80 hover:text-[#c7b0f7]',
+  headerActionClass: 'text-[#a385e0] hover:bg-[#2a2338] hover:text-[#c7b0f7]',
+};
+
+const CHARCOAL_PALETTE: ProjectColumnPalette = {
+  columnBgClass: 'bg-[#202020]',
+  columnBorderClass: 'border-[#2b2b2b]',
+  badgeClass: 'bg-[#323232] text-[#d8d8d8]',
+  cardClass: 'border-[#323232] bg-[#272727] hover:bg-[#2e2e2e]',
+  newButtonClass:
+    'border border-[#2e2e2e] text-[#8f8f8f] hover:bg-[#272727] hover:text-[#d4d4d4]',
+  headerActionClass: 'text-[#8f8f8f] hover:bg-[#272727] hover:text-[#d4d4d4]',
+};
+
+const UNTAGGED_PALETTE: ProjectColumnPalette = {
+  columnBgClass: 'bg-[#1e1e1e]',
+  columnBorderClass: 'border-[#292929]',
+  badgeClass: 'bg-[#2b2b2b] text-[#a8a8a8]',
+  cardClass: 'border-[#303030] bg-[#252525] hover:bg-[#2c2c2c]',
+  newButtonClass:
+    'border border-[#2c2c2c] text-[#8a8a8a] hover:bg-[#252525] hover:text-[#d0d0d0]',
+  headerActionClass: 'text-[#8a8a8a] hover:bg-[#252525] hover:text-[#d0d0d0]',
+};
+
+const PLAN_TAG_STYLE: Record<string, ProjectColumnPalette> = {
+  Work: BLUE_PALETTE,
+  Study: PURPLE_PALETTE,
+  Personal: GREEN_PALETTE,
+  Collegue: BROWN_PALETTE,
+  Project: CHARCOAL_PALETTE,
+};
+
+const ACTIVE_COLUMN_STYLE: Record<'In Progress' | 'Done', ProjectColumnPalette> = {
+  'In Progress': BLUE_PALETTE,
+  Done: GREEN_PALETTE,
 };
 
 const PLAN_TABS: ReadonlyArray<NotionViewTab<PlanSectionTab>> = [
@@ -282,6 +318,7 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
   const [activeDrag, setActiveDrag] = useState<{
     project: ProjectWithStats;
     variant: 'plan' | 'active';
+    cardClass?: string;
   } | null>(null);
 
   const sensors = useSensors(
@@ -325,13 +362,19 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
     const filtered = projects.filter((p) => p.status === statusFilter);
     const cols: KanbanColumnDef<ProjectWithStats>[] = orderedProjectTags.map((tagName) => {
       const colItems = filtered.filter((p) => p.tags === tagName).sort(sortByPriorityDesc);
-      const preset = PLAN_TAG_STYLE[tagName];
+      const preset = PLAN_TAG_STYLE[tagName] ?? CHARCOAL_PALETTE;
       return {
         id: `${prefix}${tagName}`,
         title: tagName,
-        columnBgClass: preset?.columnBgClass ?? 'bg-[#202020]',
-        columnBorderClass: preset?.columnBorderClass ?? 'border-[#2f2f2f]',
-        badgeClass: preset?.badgeClass ?? getTagStyle(tagName, tagColorMap.get(tagName)),
+        columnBgClass: preset.columnBgClass,
+        columnBorderClass: preset.columnBorderClass,
+        badgeClass: PLAN_TAG_STYLE[tagName]
+          ? preset.badgeClass
+          : getTagStyle(tagName, tagColorMap.get(tagName)),
+        cardClass: preset.cardClass,
+        newButtonClass: preset.newButtonClass,
+        headerActionClass: preset.headerActionClass,
+        compactEmpty: true,
         countLabel: `0/${colItems.length}`,
         items: colItems,
         emptyLabel: `No ${tagName} projects`,
@@ -342,9 +385,13 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
     cols.push({
       id: `${prefix}${UNTAGGED_COLUMN}`,
       title: 'No Tags',
-      columnBgClass: 'bg-[#1e1e1e]',
-      columnBorderClass: 'border-[#2e2e2e]',
-      badgeClass: 'bg-[#2a2a2a] text-[#9b9b9b]',
+      columnBgClass: UNTAGGED_PALETTE.columnBgClass,
+      columnBorderClass: UNTAGGED_PALETTE.columnBorderClass,
+      badgeClass: UNTAGGED_PALETTE.badgeClass,
+      cardClass: UNTAGGED_PALETTE.cardClass,
+      newButtonClass: UNTAGGED_PALETTE.newButtonClass,
+      headerActionClass: UNTAGGED_PALETTE.headerActionClass,
+      compactEmpty: true,
       countLabel: `0/${untagged.length}`,
       items: untagged,
       emptyLabel: 'No untagged projects',
@@ -376,6 +423,10 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
         columnBgClass: style.columnBgClass,
         columnBorderClass: style.columnBorderClass,
         badgeClass: style.badgeClass,
+        cardClass: style.cardClass,
+        newButtonClass: style.newButtonClass,
+        headerActionClass: style.headerActionClass,
+        compactEmpty: true,
         items: projects.filter((p) => p.status === status).sort(sortByPriorityDesc),
         emptyLabel: `No ${status} projects`,
       };
@@ -415,7 +466,8 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
     const variant: 'plan' | 'active' = sourceColumnId.startsWith(ACTIVE_STATUS_PREFIX)
       ? 'active'
       : 'plan';
-    setActiveDrag({ project, variant });
+    const cardClass = visibleColumns.find((col) => col.id === sourceColumnId)?.cardClass;
+    setActiveDrag({ project, variant, cardClass });
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -490,10 +542,18 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
     openProjectPage(created.id);
   };
 
-  const renderPlanCard = (project: ProjectWithStats) => (
+  const renderPlanCard = (
+    project: ProjectWithStats,
+    column?: KanbanColumnDef<ProjectWithStats>,
+    overrideCardClass?: string,
+  ) => (
     <div
       onClick={() => openProjectPage(project.id)}
-      className="group cursor-pointer rounded-[6px] border border-[#323232] bg-[#252525] p-3 transition-colors duration-120 hover:bg-[#2c2c2c]"
+      className={`group cursor-pointer rounded-[8px] border p-3 transition-colors duration-120 ${
+        overrideCardClass ??
+        column?.cardClass ??
+        CHARCOAL_PALETTE.cardClass
+      }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
@@ -528,10 +588,18 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
     </div>
   );
 
-  const renderActiveCard = (project: ProjectWithStats) => (
+  const renderActiveCard = (
+    project: ProjectWithStats,
+    column?: KanbanColumnDef<ProjectWithStats>,
+    overrideCardClass?: string,
+  ) => (
     <div
       onClick={() => openProjectPage(project.id)}
-      className="group cursor-pointer rounded-[6px] border border-[#323232] bg-[#252525] p-3 transition-colors duration-120 hover:bg-[#2c2c2c]"
+      className={`group cursor-pointer rounded-[8px] border p-3 transition-colors duration-120 ${
+        overrideCardClass ??
+        column?.cardClass ??
+        CHARCOAL_PALETTE.cardClass
+      }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-2">
@@ -554,19 +622,31 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
         </button>
       </div>
 
-      {project.priority && (
+      {(project.priority || project.tags) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <PriorityBadge value={project.priority} />
+          {project.priority && <PriorityBadge value={project.priority} />}
+          {project.tags && (
+            <span
+              className={`inline-flex items-center rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium ${
+                PLAN_TAG_STYLE[project.tags]?.badgeClass ??
+                getTagStyle(project.tags, tagColorMap.get(project.tags))
+              }`}
+            >
+              {project.tags}
+            </span>
+          )}
         </div>
       )}
 
-      <div className="mt-2.5">
-        <CompletionBar
-          completion={project.completion}
-          completedCount={project.completed_tasks}
-          totalCount={project.total_tasks}
-        />
-      </div>
+      {project.total_tasks > 0 && (
+        <div className="mt-2.5">
+          <CompletionBar
+            completion={project.completion}
+            completedCount={project.completed_tasks}
+            totalCount={project.total_tasks}
+          />
+        </div>
+      )}
     </div>
   );
 
@@ -831,10 +911,10 @@ export function ProjectsPage({ onOpenProject }: ProjectsPageProps) {
 
           <DragOverlay>
             {activeDrag ? (
-              <div className="w-[260px] rounded-[6px] opacity-95 shadow-xl">
+              <div className="w-[260px] rounded-[8px] opacity-95 shadow-xl">
                 {activeDrag.variant === 'plan'
-                  ? renderPlanCard(activeDrag.project)
-                  : renderActiveCard(activeDrag.project)}
+                  ? renderPlanCard(activeDrag.project, undefined, activeDrag.cardClass)
+                  : renderActiveCard(activeDrag.project, undefined, activeDrag.cardClass)}
               </div>
             ) : null}
           </DragOverlay>

@@ -66,6 +66,24 @@ test.describe('9. Notion Matte Dark Redesign & Zero-Lag Perf Audit', () => {
       new RegExp(`due:\\s*['"]?${today}['"]?`).test(c),
     );
 
+    // Ensure Daily Tasks -> Today strictly shows tasks due today (never yesterday's overdue tasks)
+    const [yr, mo, dy] = today.split('-').map(Number);
+    const yesterday = new Date(Date.UTC(yr, mo - 1, dy - 1)).toISOString().slice(0, 10);
+    const yesterdayRes = await page.request.post('/api/tasks', {
+      data: {
+        title: 'Yesterday Overdue Hidden From Today',
+        judul: 'To-do',
+        due: yesterday,
+      },
+    });
+    expect(yesterdayRes.ok()).toBe(true);
+    await expect(dailyTasksSection.getByRole('tab', { name: /^Table/ })).toContainText('Table');
+    await dailyTasksSection.getByRole('tab', { name: /^Table/ }).click();
+    await expect(dailyTasksSection.getByText('Yesterday Overdue Hidden From Today')).toBeVisible();
+    await dailyTasksSection.getByRole('tab', { name: /^Today/ }).click();
+    await expect(dailyTasksSection.getByText('Yesterday Overdue Hidden From Today')).toHaveCount(0);
+    await expect(dailyTasksSection.getByText('Home Redesign Daily Task')).toBeVisible();
+
     const routineBox = page.getByTestId('daily-routine-editor');
     await expect(routineBox).toBeVisible();
     await expect(routineBox.locator('.sb-editor-shell-flat')).toBeVisible();
@@ -117,6 +135,12 @@ test.describe('9. Notion Matte Dark Redesign & Zero-Lag Perf Audit', () => {
     });
     await dragWithPointer(page, planCard, activeInProgressCol);
     await expect(activeInProgressCol.getByText('Cross Board DnD Project')).toBeVisible();
+
+    const activeCard = activeInProgressCol
+      .locator('div.cursor-pointer', { hasText: 'Cross Board DnD Project' })
+      .first();
+    const activeCardBg = await activeCard.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(activeCardBg).toBe('rgb(33, 48, 65)');
 
     const crossProjDisk = findMarkdownByTitle('projects', 'Cross Board DnD Project');
     await waitForDiskFileContent(crossProjDisk.filePath, (c) =>

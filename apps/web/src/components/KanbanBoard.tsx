@@ -20,6 +20,10 @@ export interface KanbanColumnDef<T> {
   columnBgClass?: string;
   columnBorderClass?: string;
   badgeClass?: string;
+  cardClass?: string;
+  newButtonClass?: string;
+  headerActionClass?: string;
+  compactEmpty?: boolean;
   countLabel?: string;
   items: T[];
   emptyLabel?: string;
@@ -29,7 +33,7 @@ export interface KanbanBoardProps<T extends { id: string }> {
   columns: KanbanColumnDef<T>[];
   getItemId?: (item: T) => string;
   onMoveItem?: (itemId: string, targetColumnId: string) => void | Promise<void>;
-  renderCard: (item: T) => ReactNode;
+  renderCard: (item: T, column: KanbanColumnDef<T>) => ReactNode;
   onQuickCreate?: (columnId: string, title: string) => void | Promise<void>;
   renderQuickComposer?: (opts: { columnId: string; onClose: () => void }) => ReactNode;
   quickCreateLabel?: string;
@@ -82,7 +86,7 @@ function DroppableKanbanColumn<T extends { id: string }>({
 }: {
   column: KanbanColumnDef<T>;
   getId: (item: T) => string;
-  renderCard: (item: T) => ReactNode;
+  renderCard: (item: T, column: KanbanColumnDef<T>) => ReactNode;
   onQuickCreate?: (columnId: string, title: string) => void | Promise<void>;
   renderQuickComposer?: (opts: { columnId: string; onClose: () => void }) => ReactNode;
   quickCreateLabel: string;
@@ -176,12 +180,15 @@ function DroppableKanbanColumn<T extends { id: string }>({
   const borderClass = isOver
     ? 'border-[#2383e2]/70 ring-1 ring-[#2383e2]/40'
     : (column.columnBorderClass ?? 'border-[#2f2f2f]');
+  const sizeRadiusClass = column.compactEmpty
+    ? 'self-start rounded-[10px]'
+    : 'min-h-[260px] rounded-[6px]';
 
   return (
     <div
       ref={setNodeRef}
       data-testid={`kanban-column-${column.id}`}
-      className={`flex min-h-[260px] w-[280px] shrink-0 flex-col rounded-[6px] border p-2.5 transition-colors duration-120 ${bgClass} ${borderClass}`}
+      className={`flex w-[280px] shrink-0 flex-col border p-2.5 transition-colors duration-120 ${sizeRadiusClass} ${bgClass} ${borderClass}`}
     >
       <div className="flex items-center justify-between gap-2 px-0.5 pb-2.5">
         <div className="flex min-w-0 items-center gap-1.5">
@@ -222,7 +229,10 @@ function DroppableKanbanColumn<T extends { id: string }>({
             title={quickCreateLabel}
             aria-label={`Add ${quickCreateLabel} to ${column.title}`}
             data-testid={`kanban-header-add-${column.id}`}
-            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] text-[#9b9b9b] transition-colors duration-120 hover:bg-white/[0.06] hover:text-[#e8e8e8]"
+            className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] transition-colors duration-120 ${
+              column.headerActionClass ??
+              'text-[#9b9b9b] hover:bg-white/[0.06] hover:text-[#e8e8e8]'
+            }`}
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -233,7 +243,8 @@ function DroppableKanbanColumn<T extends { id: string }>({
         {canQuickCreate && addingAt === 'top' && renderComposerForPosition('top')}
 
         {column.items.length === 0 ? (
-          addingAt !== 'top' && (
+          addingAt !== 'top' &&
+          !column.compactEmpty && (
             <div className="flex flex-1 items-center justify-center px-3 py-6 text-center text-[11px] text-[#6b6b6b]">
               {column.emptyLabel ?? 'Drop items here'}
             </div>
@@ -243,14 +254,14 @@ function DroppableKanbanColumn<T extends { id: string }>({
             const itemId = getId(item);
             return (
               <DraggableKanbanCard key={itemId} id={itemId} columnId={column.id}>
-                {renderCard(item)}
+                {renderCard(item, column)}
               </DraggableKanbanCard>
             );
           })
         )}
 
         {canQuickCreate && (
-          <div className="mt-auto pt-1">
+          <div className={column.compactEmpty ? 'pt-0.5' : 'mt-auto pt-1'}>
             {addingAt === 'bottom' ? (
               renderComposerForPosition('bottom')
             ) : (
@@ -258,7 +269,10 @@ function DroppableKanbanColumn<T extends { id: string }>({
                 type="button"
                 onClick={() => setAddingAt('bottom')}
                 data-testid={`kanban-bottom-add-${column.id}`}
-                className="flex w-full items-center gap-1.5 rounded-[6px] px-2 py-1.5 text-[12px] text-[#9b9b9b] transition-colors duration-120 hover:bg-white/[0.05] hover:text-[#e8e8e8]"
+                className={`flex w-full items-center gap-1.5 rounded-[6px] px-2.5 py-1.5 text-[12px] transition-colors duration-120 ${
+                  column.newButtonClass ??
+                  'text-[#9b9b9b] hover:bg-white/[0.05] hover:text-[#e8e8e8]'
+                }`}
               >
                 <Plus className="h-3.5 w-3.5" />
                 {quickCreateLabel}
@@ -366,7 +380,10 @@ export function KanbanBoard<T extends { id: string }>({
       <DragOverlay>
         {activeEntry ? (
           <div className="w-[260px] rounded-[6px] opacity-95 shadow-xl">
-            {renderCard(activeEntry.item)}
+            {renderCard(
+              activeEntry.item,
+              columns.find((c) => c.id === activeEntry.columnId) ?? columns[0],
+            )}
           </div>
         ) : null}
       </DragOverlay>
